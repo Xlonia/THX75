@@ -20,3 +20,5 @@ aiTest_patch_*.py
 projectdata/
 gameAssetBase/thx_kernel_cfg.json
 Tests/story_saves/
+content/**
+!content/**/.keep
