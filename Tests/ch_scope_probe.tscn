@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Tests/ch_scope_probe.gd" id="1_csp"]
+
+[node name="ChScopeProbe" type="Node"]
+script = ExtResource("1_csp")
