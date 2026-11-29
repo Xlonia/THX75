@@ -14,16 +14,19 @@ func _ready() -> void:
 	if hit1 == "" or not hit1.begins_with(ContentFS.content_root()):
 		fails += 1
 		print("CF_FAIL: A1 content/ 外置未命中（%s）" % hit1)
-	ContentFS.write_text("Tests/cf_fixtures/probe/both.txt", "外置版") ## 同路径——外置优先验
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://Tests/cf_fixtures/probe"))
-	var f := FileAccess.open("res://Tests/cf_fixtures/probe/both.txt", FileAccess.WRITE)
-	f.store_string("内置版")
-	f.close()
+	## 【m129c 双环境语义】开发环境 content_root()=项目根本身（基线原位=
+	## 可写外置层合一）——A2 改验语义本身（root==res:// 全局化+同路径读写一致）
+	var cr := ContentFS.content_root()
+	var res_g := ProjectSettings.globalize_path("res://")
+	if cr != res_g:
+		fails += 1
+		print("CF_FAIL: A2 开发环境 root 应=项目根（%s vs %s）" % [cr, res_g])
+	ContentFS.write_text("Tests/cf_fixtures/probe/both.txt", "原位版")
 	var hit2 := ContentFS.resolve("Tests/cf_fixtures/probe/both.txt")
 	var hit2_text := FileAccess.get_file_as_string(hit2)
-	if hit2_text != "外置版":
+	if hit2_text != "原位版":
 		fails += 1
-		print("CF_FAIL: A2 外置优先不符（读到=%s）" % hit2_text)
+		print("CF_FAIL: A2b 原位读写不符（%s）" % hit2_text)
 	## A2b 内置回落（content/ 与 mods 均无）
 	var hit3 := ContentFS.resolve("Tests/cf_fixtures/probe/both.txt")
 	if hit3 == "":

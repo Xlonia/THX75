@@ -19,12 +19,13 @@ import io, os, sys, zipfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'dist')
 INCLUDE = [
-    ('gameAssetBase', ['*.csv', '*.gd', '*.txt', '*.json', '*.png', '*.PNG', '*.bmp', '*.BMP', '*.ico', '*.wav', '*.ogg', '*.ogv', '*.mid']),
+    ('gameAssetBase', ['*.csv', '*.gd', '*.txt', '*.json', '*.png', '*.PNG', '*.bmp', '*.BMP', '*.ico', '*.cur', '*.wav', '*.ogg', '*.ogv', '*.mid']),
+    ('Players', ['*.png', '*.PNG']),  ## 角色立绘（res://Players/Battle/Chars——CharaTex DATA_BASE）
     ('addons/thxgamekit/music', ['*.ogg', '*.wav', '*.OGG', '*.WAV']),
     ('mods', ['*.thx', '*.thxp', '*.thxe']),
 ]
 EXCLUDE_DIRS = {'.godot', 'aiTest', '调试数据', '__pycache__'}
-KEEP_DIRS = ['gameAssetBase', 'addons/thxgamekit/music', 'mods']
+KEEP_DIRS = ['gameAssetBase', 'Players', 'addons/thxgamekit/music', 'mods']
 
 
 def collect(out_root):
