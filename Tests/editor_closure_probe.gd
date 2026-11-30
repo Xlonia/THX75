@@ -37,6 +37,31 @@ func _ready() -> void:
 	if n_access < 3:
 		fails += 1
 		print("EC_FAIL: E ACCESS_FILESYSTEM 不足 3 处（%d）" % n_access)
+	## F【m130】v2 壳实建（_ready→_build_ui：切换条六工作区+中央挂页+次级页签）
+	var ed2: Control = (ed as GDScript).new()
+	add_child(ed2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if ed2._shell_v2 == null:
+		fails += 1
+		print("EC_FAIL: F1 v2 壳未建")
+	else:
+		var n_ws := 0
+		for c in ed2._shell_v2._switchbar.get_children():
+			n_ws += 1
+		if n_ws != 6:
+			fails += 1
+			print("EC_FAIL: F2 切换条=%d 应 6" % n_ws)
+		var n_center: int = ed2._shell_v2._center_body.get_child_count()
+		if n_center < 8:
+			fails += 1
+			print("EC_FAIL: F3 中央挂页=%d 应 ≥8" % n_center)
+		## 工作区切换（chara→danmaku：次级页签刷新+页可见）
+		ed2._on_ws_selected("danmaku")
+		if not ed2._pages["danmaku"].visible or ed2._pages["chara"].visible:
+			fails += 1
+			print("EC_FAIL: F4 弹幕工作区切换失败")
+	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
 	else:
