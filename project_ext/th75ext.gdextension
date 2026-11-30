@@ -3,7 +3,10 @@ entry_symbol = "th75_extension_init"
 compatibility_minimum = "4.3"
 
 [libraries]
+; 【m129e】四个条目必须全部指向仓库实际存在的 dll（随仓=open-source 可导出）——
+; release 条目原指向未构建的 th75ext.release.dll → release 导出复制失败、
+; pck 无 dll → 扩展不加载 → battle_arena 解析炸（f:/games 根旧导出实锤）
 windows.debug.x86_64 = "res://project_ext/bin/th75ext.template_debug.dll"
-windows.release.x86_64 = "res://project_ext/bin/th75ext.release.dll"
+windows.release.x86_64 = "res://project_ext/bin/th75ext.template_release.dll"
 windows.template_debug.x86_64 = "res://project_ext/bin/th75ext.template_debug.dll"
 windows.template_release.x86_64 = "res://project_ext/bin/th75ext.template_release.dll"

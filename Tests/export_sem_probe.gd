@@ -57,6 +57,42 @@ func _ready() -> void:
 		fails += 1
 		print("ES_FAIL: F2 读回不符")
 	DirAccess.remove_absolute(ContentFS.content_root().path_join("Tests/es_probe_tmp.txt"))
+	## G【m129e】角色贴图链：ContentFS 列举+CharaTex 扫描命中+load_texture 装载
+	var pls := ContentFS.list_dir("Players/Battle/Chars")
+	if pls.size() < 1:
+		fails += 1
+		print("ES_FAIL: G1 Players 列举空")
+	CharaTex.DATA_BASE = "res://Players/Battle/Chars"
+	CharaTex.invalidate_all()
+	CharaTex.get_chara("__probe__", "") ## 触发扫描
+	if CharaTex._stem_map.size() < 1:
+		fails += 1
+		print("ES_FAIL: G2 CharaTex 扫描空（导出侧车盲区未修？）")
+	else:
+		var first: String = CharaTex._stem_map.values()[0]
+		if ContentFS.load_texture(first) == null:
+			fails += 1
+			print("ES_FAIL: G3 load_texture(%s) null" % first)
+	## H【m129e】battle_arena 原生类解析容错（字符串构造=扩展缺席可编译）
+	var ba_src: String = (load("res://addons/thxgamekit/kit/addons/keshinozo/versus/battle_arena.gd") as GDScript).source_code
+	if ba_src.contains("Th75BulletHashCpp.new()") or ba_src.contains("Th75MotionHot.new()"):
+		fails += 1
+		print("ES_FAIL: H1 裸标识符构造残留（扩展缺席解析炸）")
+	if not ba_src.contains("ClassDB.instantiate(\"Th75BulletHashCpp\")"):
+		fails += 1
+		print("ES_FAIL: H2 instantiate 范式未落")
+	## I【m129e】音乐外置命中（content/addons/thxgamekit/music 首个 .ogg 可达）
+	var mls := ContentFS.list_dir("addons/thxgamekit/music")
+	var mhit := false
+	for mf in mls:
+		if mf.to_lower().ends_with(".ogg"):
+			var mrp := ContentFS.rpath("addons/thxgamekit/music/" + mf)
+			if mrp != "" and not mrp.begins_with("res://") and FileAccess.file_exists(mrp):
+				mhit = true
+			break
+	if not mhit:
+		fails += 1
+		print("ES_FAIL: I 音乐外置 rpath 未命中（%d 项）" % mls.size())
 	if fails == 0:
 		print("ES_OK")
 	else:
