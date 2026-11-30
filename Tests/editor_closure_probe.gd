@@ -99,6 +99,19 @@ func _ready() -> void:
 			fails += 1
 			print("EC_FAIL: H3 色板未挂右坞")
 		ed2._on_ws_selected("chara") ## 复位
+		## I【m136】剪辑工作区批：底坞时间轴+右坞三标签装载
+		ed2._on_ws_selected("clip")
+		if ed2._tl_canvas == null:
+			fails += 1
+			print("EC_FAIL: I1 总剪辑时间轴未建")
+		var trig_tabs: TabContainer = null
+		for c3 in ed2._shell_v2.right_dock().get_children():
+			if c3 is TabContainer:
+				trig_tabs = c3
+		if trig_tabs == null or trig_tabs.get_tab_count() != 3:
+			fails += 1
+			print("EC_FAIL: I2 右坞三标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
+		ed2._on_ws_selected("chara")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
