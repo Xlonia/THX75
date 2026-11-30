@@ -170,6 +170,25 @@ func _ready() -> void:
 			if not ed2._ng.deserialize(j):
 				fails += 1
 				print("EC_FAIL: L4 反序列化失败")
+			## L5【m145】端口形状系统：同形可连/异形拒绝/X 覆盖标红（作者 1130 规范）
+			var t9: String = ed2._ng.add_node("trig", Vector2(60, 300))
+			var p9: String = ed2._ng.add_node("prop", Vector2(400, 300))
+			if not ed2._ng.try_connect(t9, p9, 0):
+				fails += 1
+				print("EC_FAIL: L5a 流→流应可连")
+			var t10: String = ed2._ng.add_node("trig", Vector2(60, 420))
+			var p10: String = ed2._ng.add_node("tsel", Vector2(400, 420))
+			if ed2._ng.try_connect(t10, p10, 0):
+				fails += 1
+				print("EC_FAIL: L5b 流→命题输入应拒绝（形状不配）")
+			var a9: String = ed2._ng.add_node("tsel", Vector2(700, 420))
+			ed2._ng.get_node_by_id(a9)["params"][0]["dtype"] = "any"
+			if not ed2._ng.try_connect(t10, a9, 0):
+				fails += 1
+				print("EC_FAIL: L5c X 泛型应可连")
+			elif str(ed2._ng.get_node_by_id(a9)["params"][0]["dtype"]) != "flow" 					or not bool(ed2._ng.get_node_by_id(a9)["params"][0].get("gen_used", false)):
+				fails += 1
+				print("EC_FAIL: L5d X 未被目标形状覆盖标红")
 		ed2._on_ws_selected("chara")
 	ed2.queue_free()
 	if fails == 0:
