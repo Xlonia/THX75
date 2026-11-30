@@ -154,6 +154,23 @@ func _ready() -> void:
 			print("EC_FAIL: J4 竖分割子行溢出（%.0f > %.0f）" % [total_h, vs2.size.y])
 		get_window().size = Vector2i(1280, 800)
 		await get_tree().process_frame
+		## L【m144】逻辑工作区批：节点图画布+示例链+序列化回环
+		ed2._on_ws_selected("logic")
+		if ed2._ng == null:
+			fails += 1
+			print("EC_FAIL: L1 节点图画布未建")
+		else:
+			if ed2._ng.nodes.size() < 4:
+				fails += 1
+				print("EC_FAIL: L2 示例链节点=%d 应≥4" % ed2._ng.nodes.size())
+			var j: String = ed2._ng.serialize()
+			if not (j.contains("thx_flow_v1") and j.contains("trig")):
+				fails += 1
+				print("EC_FAIL: L3 序列化缺标记")
+			if not ed2._ng.deserialize(j):
+				fails += 1
+				print("EC_FAIL: L4 反序列化失败")
+		ed2._on_ws_selected("chara")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
