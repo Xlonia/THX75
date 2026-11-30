@@ -139,6 +139,21 @@ func _ready() -> void:
 		if not ld.is_visible_in_tree() or ld.get_child_count() < 6:
 			fails += 1
 			print("EC_FAIL: J2 左坞内容不全（children=%d）" % ld.get_child_count())
+		## J3【m140】小窗回归（真实默认窗 1152×648——m139 min-sync 曾在此溢出
+		## 几像素=SplitContainer 挤压=左坞消失；本断言=左坞在小窗下仍在且不溢出）
+		get_window().size = Vector2i(1152, 648)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var vs2: SplitContainer = chain.get_parent().get_parent()
+		if not ld.is_visible_in_tree() or ld.size.y < 180:
+			fails += 1
+			print("EC_FAIL: J3 小窗左坞消失（h=%d）" % int(ld.size.y))
+		var total_h: float = vs2.get_child(0).size.y + vs2.get_child(1).size.y
+		if total_h > vs2.size.y + 2.0:
+			fails += 1
+			print("EC_FAIL: J4 竖分割子行溢出（%.0f > %.0f）" % [total_h, vs2.size.y])
+		get_window().size = Vector2i(1280, 800)
+		await get_tree().process_frame
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
