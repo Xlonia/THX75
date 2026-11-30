@@ -84,6 +84,25 @@ func _ready() -> void:
 			print("EC_FAIL: G4 默认角色未选")
 		ed2._on_ws_selected("danmaku")
 		ed2._on_ws_selected("chara") ## 坞缓存换装往返
+		## H【m132】弹幕工作区批：底坞=参数 tabs 重挂+中央预览+右坞色板
+		ed2._on_ws_selected("danmaku")
+		var has_tabs := false
+		for c in ed2._shell_v2.bottom_dock().get_children():
+			if c == ed2._tabs:
+				has_tabs = true
+		if not has_tabs:
+			fails += 1
+			print("EC_FAIL: H1 参数 tabs 未迁底坞")
+		if ed2._dm_preview_wrap.get_child_count() < 1:
+			fails += 1
+			print("EC_FAIL: H2 中央预览未刷新")
+		var pal := 0
+		for c in ed2._shell_v2.right_dock().get_children():
+			pal += c.get_child_count()
+		if pal < 1:
+			fails += 1
+			print("EC_FAIL: H3 色板未挂右坞")
+		ed2._on_ws_selected("chara") ## 复位
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
