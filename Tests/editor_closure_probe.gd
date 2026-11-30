@@ -61,6 +61,29 @@ func _ready() -> void:
 		if not ed2._pages["danmaku"].visible or ed2._pages["chara"].visible:
 			fails += 1
 			print("EC_FAIL: F4 弹幕工作区切换失败")
+		## G【m131】角色工作区批：火图页+右坞四标签检查器+坞装载
+		ed2._on_ws_selected("chara")
+		if ed2._pages["firemap"].get_child_count() == 0:
+			fails += 1
+			print("EC_FAIL: G1 火图页未建")
+		var rd: Node = ed2._shell_v2.right_dock()
+		var tabs_node: Node = null
+		for c in rd.get_children():
+			tabs_node = c.find_child("*", true, false) if tabs_node == null else tabs_node
+		var ins_tabs: TabContainer = null
+		for c0 in rd.get_children():
+			ins_tabs = c0.find_children("", "TabContainer", true, false)[0] if c0.find_children("", "TabContainer", true, false).size() > 0 else ins_tabs
+		if ins_tabs == null:
+			fails += 1
+			print("EC_FAIL: G2 角色检查器四标签未挂右坞")
+		elif ins_tabs.get_tab_count() != 4:
+			fails += 1
+			print("EC_FAIL: G3 检查器标签数=%d 应 4" % ins_tabs.get_tab_count())
+		if ed2._chara_current == "":
+			fails += 1
+			print("EC_FAIL: G4 默认角色未选")
+		ed2._on_ws_selected("danmaku")
+		ed2._on_ws_selected("chara") ## 坞缓存换装往返
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
