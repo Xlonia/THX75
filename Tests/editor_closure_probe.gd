@@ -39,7 +39,11 @@ func _ready() -> void:
 		print("EC_FAIL: E ACCESS_FILESYSTEM 不足 3 处（%d）" % n_access)
 	## F【m130】v2 壳实建（_ready→_build_ui：切换条六工作区+中央挂页+次级页签）
 	var ed2: Control = (ed as GDScript).new()
-	add_child(ed2)
+	var wrapc := Control.new()
+	wrapc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wrapc)
+	wrapc.add_child(ed2)
+	ed2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if ed2._shell_v2 == null:
@@ -112,6 +116,29 @@ func _ready() -> void:
 			fails += 1
 			print("EC_FAIL: I2 右坞三标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
 		ed2._on_ws_selected("chara")
+		## J【m138】左坞素材库坍缩诊断（作者 1130 实测"一下子没了"——真实
+		## 窗口尺寸下断言；headless 默认小窗会把 VSplit 钳到最小=数字失真）
+		get_window().size = Vector2i(1280, 800)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var ld: Control = ed2._shell_v2.left_dock()
+		var chain: Control = ld
+		for k in 3:
+			chain = chain.get_parent()
+		print("LDCH| children=", ld.get_child_count(), " vis=", ld.is_visible_in_tree(),
+			" size=", ld.size, " dock_size=", chain.size, " dock_pos=", chain.position)
+		for c in ld.get_children():
+			print("LDKID| ", c.get_class(), " vis=", c.visible, " min=", c.get_combined_minimum_size(), " size=", c.size)
+		print("LDAST| items=", ed2._assets.item_count, " size=", ed2._assets.size)
+		var vs: SplitContainer = chain.get_parent().get_parent() ## row→真 VSplit
+		print("VS| split_offset=", vs.split_offset, " size=", vs.size,
+			" child0=", vs.get_child(0).size, " child1=", vs.get_child(1).size)
+		if chain.size.y < 400:
+			fails += 1
+			print("EC_FAIL: J1 左坞高度 %d < 400（素材库坍缩复发）" % int(chain.size.y))
+		if not ld.is_visible_in_tree() or ld.get_child_count() < 6:
+			fails += 1
+			print("EC_FAIL: J2 左坞内容不全（children=%d）" % ld.get_child_count())
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
