@@ -409,6 +409,32 @@ func _ready() -> void:
 	if "部署环境未打开项目文件=不询问" not in edsrc3:
 		fails += 1
 		print("EC_FAIL: V4 A8 后半缺部署直存退出分支")
+	## W【m157】双击加载/帧 256/终止符按钮/A8 过滤/拖放落点预览
+	ed2._on_ws_selected("clip")
+	ed2._ws_pick("clip")
+	await get_tree().process_frame
+	var n_c: int = GameGlobals.editor_clips.size()
+	if ed2._clip_list != null and n_c > 0:
+		ed2._asset_mode = "片段"
+		ed2._on_asset_cat_activated(0) ## 素材库片段双击=加载
+		await get_tree().process_frame
+		if ed2._clip_rsel < 0 or ed2._clip_detail == null or ed2._clip_detail.get_child_count() == 0:
+			fails += 1
+			print("EC_FAIL: W1 双击片段未加载详情（A1 锦上添花）")
+	var edsrc4: String = (ed as GDScript).source_code
+	if "var total := 256" not in edsrc4:
+		fails += 1
+		print("EC_FAIL: W2 帧格条未恒 256（帧模型·作者令）")
+	if "设选中帧" not in edsrc4:
+		fails += 1
+		print("EC_FAIL: W3 缺终止符安放按钮")
+	if "非法类型屏蔽" not in edsrc4:
+		fails += 1
+		print("EC_FAIL: W4 缺 A8 类型过滤")
+	var tc6: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	if "_drop_active" not in (tc6 as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: W5 缺拖放落点实时预览（可视化冲突正解）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
