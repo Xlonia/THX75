@@ -385,6 +385,30 @@ func _ready() -> void:
 	if not ("_asset_apply_used_marks" in edsrc2 and "保存时同时做可行性检查" in edsrc2):
 		fails += 1
 		print("EC_FAIL: U7 缺引用标记（A6）/保存可行性检查（A8）")
+	## V【m156】A1 双根因修复实证（探针优先范式）+A6 键修正+A8 后半
+	ed2._on_ws_selected("clip")
+	ed2._ws_pick("clip") ## 片段管理页签（懒建 _build_clip_page/_clip_list）
+	await get_tree().process_frame
+	ed2._on_clip_btn("新建")
+	await get_tree().process_frame
+	if ed2._clip_detail == null or ed2._clip_detail.get_child_count() == 0:
+		fails += 1
+		print("EC_FAIL: V1 新建后片段详情空白（_clip_rsel 未同步——A1 根因①）")
+	ed2._on_ws_selected("clip") ## 回默认 clipview
+	await get_tree().process_frame
+	ed2._asset_mode = "片段"
+	ed2._on_asset_cat_activated(0) ## 素材库片段双击
+	await get_tree().process_frame
+	if not ed2._pages["clip"].visible:
+		fails += 1
+		print("EC_FAIL: V2 素材库片段双击未切片段管理页（A1 根因②）")
+	var edsrc3: String = (ed as GDScript).source_code
+	if "弹幕类别 metadata=事件 idx" not in edsrc3:
+		fails += 1
+		print("EC_FAIL: V3 A6 弹幕判定键未修（metadata idx 永不匹配）")
+	if "部署环境未打开项目文件=不询问" not in edsrc3:
+		fails += 1
+		print("EC_FAIL: V4 A8 后半缺部署直存退出分支")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
