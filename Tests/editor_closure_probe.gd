@@ -253,6 +253,8 @@ func _ready() -> void:
 			fails += 1
 			print("EC_FAIL: P4 播放头缺右键空降")
 		## R【m151】三主项：#1 参数面板高度+#6 拖放链（payload/落点/写回）
+		if ed2._ch_rows.is_empty():
+			ed2._ch_rows = [{"id": "chapter_ec", "name": "探针章", "order": "1", "transition": "next"}] ## 【探针播种】headless 无 ChapterData 静态表（csv_rows 空）——自足
 		ed2._on_ws_selected("danmaku")
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -283,6 +285,38 @@ func _ready() -> void:
 				if seg_r != "ec_drop_probe@12":
 					kept.append(seg_r)
 			ed2._ch_rows[0]["entrance_clips"] = ";".join(kept) ## 探针零污染还原
+		## S【m153】#9/#10 重构：块链画布+专用控件检查器+chars 行编辑器
+		if ed2._ch_rows.is_empty():
+			ed2._ch_rows = [{"id": "chapter_ec", "name": "探针章", "order": "1", "transition": "next"}] ## 【探针播种】headless 无 ChapterData 静态表（csv_rows 空）——自足
+		ed2._on_ws_selected("chain")
+		await get_tree().process_frame
+		if ed2._chain_cv == null:
+			fails += 1
+			print("EC_FAIL: S1 块链画布未建")
+		elif not ed2._ch_rows.is_empty() and ed2._chain_cv.rows.size() != ed2._ch_rows.size():
+			fails += 1
+			print("EC_FAIL: S2 块链行数不同源（%d vs %d）" % [ed2._chain_cv.rows.size(), ed2._ch_rows.size()])
+		ed2._on_ws_selected("chapter")
+		await get_tree().process_frame
+		if ed2._ci2_grid == null:
+			fails += 1
+			print("EC_FAIL: S3 专用控件检查器未建")
+		else:
+			var n_ob := 0
+			for c5 in ed2._ci2_grid.get_children():
+				if c5 is OptionButton:
+					n_ob += 1
+			if n_ob < 2:
+				fails += 1
+				print("EC_FAIL: S4 枚举下拉不足（%d 应≥2 transition/loop）" % n_ob)
+			if not ed2._ch_rows.is_empty():
+				var before_cs: String = str(ed2._ch_rows[0].get("chars", ""))
+				ed2._chars_add_row(0)
+				if not str(ed2._ch_rows[0].get("chars", "")).contains("新角色"):
+					fails += 1
+					print("EC_FAIL: S5 chars 行编辑器加行失败")
+				## 探针零污染还原
+				ed2._ch_rows[0]["chars"] = before_cs
 		ed2._on_ws_selected("chara")
 	## N【m149 #7】插件四件套（源码级+注册表级断言）
 	if not THXKit.known_plugin_ids().has("keshinozo"):
