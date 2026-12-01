@@ -221,6 +221,34 @@ func _ready() -> void:
 		if ed2._tl_playing:
 			fails += 1
 			print("EC_FAIL: O4 暂停未生效")
+		## P【m150】连线三操作：线 ±5px 命中/断开/重连 + 右键空降（源码级）
+		var t9: String = ed2._ng.add_node("trig", Vector2(60, 540))
+		var p9: String = ed2._ng.add_node("prop", Vector2(400, 540))
+		ed2._ng.try_connect(t9, p9, 0)
+		var t9n: Dictionary = ed2._ng.get_node_by_id(t9)
+		var p9n: Dictionary = ed2._ng.get_node_by_id(p9)
+		if t9n.is_empty() or p9n.is_empty():
+			fails += 1
+			print("EC_FAIL: P0 示例链节点缺失")
+		else:
+			var lpts: PackedVector2Array = ed2._ng._link_pts(ed2._ng._port_out(t9n), ed2._ng._port_in(p9n, 0))
+			var midp: Vector2 = (lpts[1] + lpts[2]) / 2.0
+			var hit_l: Dictionary = ed2._ng._line_at(midp)
+			if hit_l.is_empty():
+				fails += 1
+				print("EC_FAIL: P1 线 ±5px 命中失败")
+			else:
+				ed2._ng.unlink(str(hit_l["to_id"]), int(hit_l["pi"]))
+				if str(ed2._ng.get_node_by_id(p9)["params"][0].get("from", "")) != "":
+					fails += 1
+					print("EC_FAIL: P2 断开未生效")
+				elif not ed2._ng.try_connect(t9, p9, 0):
+					fails += 1
+					print("EC_FAIL: P3 重连失败")
+		var tc_src: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+		if not (tc_src as GDScript).source_code.contains("MOUSE_BUTTON_RIGHT"):
+			fails += 1
+			print("EC_FAIL: P4 播放头缺右键空降")
 		ed2._on_ws_selected("chara")
 	## N【m149 #7】插件四件套（源码级+注册表级断言）
 	if not THXKit.known_plugin_ids().has("keshinozo"):
