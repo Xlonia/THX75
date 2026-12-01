@@ -93,15 +93,15 @@ func _ready() -> void:
 		if not ed2._pages["danmaku"].is_ancestor_of(ed2._tabs):
 			fails += 1
 			print("EC_FAIL: H1 参数 tabs 不在中央（m152 主次对换后应中央主位）")
-		if not ed2._pages["danmaku"].is_ancestor_of(ed2._dm_preview_holder):
+		if not ed2._shell_v2.right_dock().is_ancestor_of(ed2._dm_preview_holder):
 			fails += 1
-			print("EC_FAIL: H1b 预览不在中央（m154 A3 最终布局：中央=参数+预览）")
-		if not ed2._shell_v2.bottom_dock().is_ancestor_of(ed2._list):
+			print("EC_FAIL: H1b 预览不在右坞（m155 A3③：〔色板|展示〕）")
+		if ed2._list != null and ed2._shell_v2.bottom_dock().is_ancestor_of(ed2._list):
 			fails += 1
-			print("EC_FAIL: H1c 事件列表未挂底坞（m154 A3 中部面板下沉）")
+			print("EC_FAIL: H1c 事件列表仍挂底坞（m155 A3⑤应舍弃——素材库承担选取）")
 		if ed2._dm_preview_wrap.get_child_count() < 1:
 			fails += 1
-			print("EC_FAIL: H2 预览未刷新")
+			print("EC_FAIL: H2 预览未刷新（坞懒建后应补刷）")
 		var pal := 0
 		for c in ed2._shell_v2.right_dock().get_children():
 			pal += c.get_child_count()
@@ -361,6 +361,30 @@ func _ready() -> void:
 	if not (edsrc.contains("_pv_fire") and edsrc.contains("_expr_check") and edsrc.contains("_tl_stop")):
 		fails += 1
 		print("EC_FAIL: T5 缺预览右下角操作/表达式速查/停止（A3+A2）")
+	## U【m155】A3 修正五动作+A2 修正+A1+A6+A8（源码级）
+	var edsrc2: String = (ed as GDScript).source_code
+	if "通用参数页判定盒-材质展示删去" not in edsrc2:
+		fails += 1
+		print("EC_FAIL: U1 通用参数页展示卡未删（A3①）")
+	if "_palette_color_refresh" not in edsrc2:
+		fails += 1
+		print("EC_FAIL: U2 色板缺事件颜色节（A3②/A5）")
+	if "_build_dm_dock_right" not in edsrc2:
+		fails += 1
+		print("EC_FAIL: U3 右坞缺〔色板|展示〕双标签（A3③）")
+	if "事件选取走左坞素材库" not in edsrc2 or "事件列表面板舍弃" not in edsrc2:
+		fails += 1
+		print("EC_FAIL: U4 底坞事件列表面板未舍弃（A3⑤）")
+	var tc5: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	if "锚点继承" not in (tc5 as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: U5 播放头未脱离鼠标（A2 修正）")
+	if not ("_tl_add_clip" in edsrc2 and "保存片段(danmaku_clip.csv)" in edsrc2):
+		fails += 1
+		print("EC_FAIL: U6 缺新建片段直达/片段保存钮（A1）")
+	if not ("_asset_apply_used_marks" in edsrc2 and "保存时同时做可行性检查" in edsrc2):
+		fails += 1
+		print("EC_FAIL: U7 缺引用标记（A6）/保存可行性检查（A8）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
