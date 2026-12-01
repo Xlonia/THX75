@@ -189,7 +189,53 @@ func _ready() -> void:
 			elif str(ed2._ng.get_node_by_id(a9)["params"][0]["dtype"]) != "flow" 					or not bool(ed2._ng.get_node_by_id(a9)["params"][0].get("gen_used", false)):
 				fails += 1
 				print("EC_FAIL: L5d X 未被目标形状覆盖标红")
+		## M【m149】场地画布几何（#2 空白根因修复实证——断画布本体渲染尺寸）
+		ed2._on_ws_selected("fieldcv")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if ed2._fc == null:
+			fails += 1
+			print("EC_FAIL: M1 场地画布未建")
+		elif ed2._fc.size.y < 300.0 or ed2._fc.size.x < 300.0:
+			fails += 1
+			print("EC_FAIL: M2 画布塌缩（%dx%d）——锚点/min 未生效" % [int(ed2._fc.size.x), int(ed2._fc.size.y)])
+		ed2._on_ws_selected("logic")
+		await get_tree().process_frame
+		if ed2._ng != null and ed2._ng.size.y < 240.0:
+			fails += 1
+			print("EC_FAIL: M3 节点图判定区仍一条高（h=%d——#11 几何未修）" % int(ed2._ng.size.y))
+		## O【m149 #4/#5】预览与播放：演练画面实建+播放状态机切换
+		ed2._on_ws_selected("clipview")
+		await get_tree().process_frame
+		if ed2._cp_canvas == null:
+			fails += 1
+			print("EC_FAIL: O1 演练画面未建")
+		elif ed2._cp_canvas.size.y < 200.0:
+			fails += 1
+			print("EC_FAIL: O2 演练画面塌缩（h=%d——#4 中央页锚点未生效）" % int(ed2._cp_canvas.size.y))
+		ed2._tl_toggle_play()
+		if not ed2._tl_playing or (ed2._tl_play_btn != null and ed2._tl_play_btn.text != "⏸"):
+			fails += 1
+			print("EC_FAIL: O3 ▶ 播放状态机未切换")
+		ed2._tl_toggle_play()
+		if ed2._tl_playing:
+			fails += 1
+			print("EC_FAIL: O4 暂停未生效")
 		ed2._on_ws_selected("chara")
+	## N【m149 #7】插件四件套（源码级+注册表级断言）
+	if not THXKit.known_plugin_ids().has("keshinozo"):
+		fails += 1
+		print("EC_FAIL: N1 可用注册表缺 keshinozo（代码注册应入表）")
+	var tm: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/title_menu.gd")
+	if tm == null or not (tm as GDScript).source_code.contains("_open_plugins"):
+		fails += 1
+		print("EC_FAIL: N2 主页缺插件面板（#7 作者令：打开编辑器前可设）")
+	if not (ed as GDScript).source_code.contains("manifest.json"):
+		fails += 1
+		print("EC_FAIL: N3 工程包缺插件信息（manifest.json 随包）")
+	if not (ed as GDScript).source_code.contains("assume_ok"):
+		fails += 1
+		print("EC_FAIL: N4 打开缺插件校验放行链（警告面板）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
