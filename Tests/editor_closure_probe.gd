@@ -249,6 +249,37 @@ func _ready() -> void:
 		if not (tc_src as GDScript).source_code.contains("MOUSE_BUTTON_RIGHT"):
 			fails += 1
 			print("EC_FAIL: P4 播放头缺右键空降")
+		## R【m151】三主项：#1 参数面板高度+#6 拖放链（payload/落点/写回）
+		ed2._on_ws_selected("danmaku")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var brow_r: HBoxContainer = ed2._shell_v2.bottom_dock().get_child(0)
+		if brow_r.size.y < 100.0:
+			fails += 1
+			print("EC_FAIL: R1 底坞参数面板仍压条（h=%d——#1 EXPAND 未生效）" % int(brow_r.size.y))
+		ed2._asset_mode = "片段"
+		ed2._asset_cat("片段")
+		var pv: Dictionary = ed2._asset_payload(0)
+		if ed2._assets.item_count > 0 and str(pv.get("kind", "")) != "clip":
+			fails += 1
+			print("EC_FAIL: R2 片段拖出 payload 缺 clip（%s）" % str(pv))
+		var tc2: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+		if not (tc2 as GDScript).source_code.contains("_can_drop_data"):
+			fails += 1
+			print("EC_FAIL: R3 时间轴缺拖放落点")
+		if ed2._ch_rows.is_empty():
+			ed2._on_ws_selected("clip")
+		if not ed2._ch_rows.is_empty():
+			ed2._tl_on_clip_dropped(0, "ec_drop_probe", 12)
+			if not str(ed2._ch_rows[0].get("entrance_clips", "")).contains("ec_drop_probe@12"):
+				fails += 1
+				print("EC_FAIL: R4 落轨写回失败（entrance_clips=%s）" % str(ed2._ch_rows[0].get("entrance_clips", "")))
+			var parts_r: PackedStringArray = str(ed2._ch_rows[0]["entrance_clips"]).split(";", false)
+			var kept: PackedStringArray = []
+			for seg_r in parts_r:
+				if seg_r != "ec_drop_probe@12":
+					kept.append(seg_r)
+			ed2._ch_rows[0]["entrance_clips"] = ";".join(kept) ## 探针零污染还原
 		ed2._on_ws_selected("chara")
 	## N【m149 #7】插件四件套（源码级+注册表级断言）
 	if not THXKit.known_plugin_ids().has("keshinozo"):
