@@ -93,9 +93,12 @@ func _ready() -> void:
 		if not ed2._pages["danmaku"].is_ancestor_of(ed2._tabs):
 			fails += 1
 			print("EC_FAIL: H1 参数 tabs 不在中央（m152 主次对换后应中央主位）")
-		if not ed2._shell_v2.bottom_dock().is_ancestor_of(ed2._dm_preview_holder):
+		if not ed2._pages["danmaku"].is_ancestor_of(ed2._dm_preview_holder):
 			fails += 1
-			print("EC_FAIL: H1b 预览未挂底坞（m152 对换）")
+			print("EC_FAIL: H1b 预览不在中央（m154 A3 最终布局：中央=参数+预览）")
+		if not ed2._shell_v2.bottom_dock().is_ancestor_of(ed2._list):
+			fails += 1
+			print("EC_FAIL: H1c 事件列表未挂底坞（m154 A3 中部面板下沉）")
 		if ed2._dm_preview_wrap.get_child_count() < 1:
 			fails += 1
 			print("EC_FAIL: H2 预览未刷新")
@@ -258,10 +261,13 @@ func _ready() -> void:
 		ed2._on_ws_selected("danmaku")
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var brow_r: VBoxContainer = ed2._shell_v2.bottom_dock().get_child(0) ## 【m152 对换】底坞=预览（VBox）
-		if brow_r.size.y < 100.0:
+		var brow_r: Control = ed2._shell_v2.bottom_dock().get_child(0) ## 【m154 A3】底坞=事件列表 HBox
+		if brow_r.size.y < 60.0:
 			fails += 1
-			print("EC_FAIL: R1 底坞参数面板仍压条（h=%d——#1 EXPAND 未生效）" % int(brow_r.size.y))
+			print("EC_FAIL: R1 底坞事件列表压条（h=%d）" % int(brow_r.size.y))
+		if ed2._tabs == null or ed2._tabs.size.y < 100.0:
+			fails += 1
+			print("EC_FAIL: R1b 中央参数面板塌缩（h=%d——#1 语义迁中央后仍需满幅）" % (int(ed2._tabs.size.y) if ed2._tabs != null else -1))
 		ed2._asset_mode = "片段"
 		ed2._asset_cat("片段")
 		var pv: Dictionary = ed2._asset_payload(0)
@@ -332,6 +338,29 @@ func _ready() -> void:
 	if not (ed as GDScript).source_code.contains("assume_ok"):
 		fails += 1
 		print("EC_FAIL: N4 打开缺插件校验放行链（警告面板）")
+	## T【m154】四项连做：A3 布局/A2 锚定/A1 终止符/#10 菱形（源码级+运行级）
+	var cds := ClipData.new()
+	cds.length_ticks = 10
+	cds.end_tick = 30
+	if cds.effective_length() != 30:
+		fails += 1
+		print("EC_FAIL: T1 终止符非权威时长（%d 应 30）" % cds.effective_length())
+	cds.end_tick = -1
+	if cds.effective_length() != 10:
+		fails += 1
+		print("EC_FAIL: T2 无终止符应回退最低长度")
+	var tc4: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var tcsrc: String = (tc4 as GDScript).source_code
+	if not (tcsrc.contains("set_anchor_frame") and tcsrc.contains("head_visible")):
+		fails += 1
+		print("EC_FAIL: T3 时间轴缺锚点/播放头移除语义（A2）")
+	if not tcsrc.contains("moves_moved"):
+		fails += 1
+		print("EC_FAIL: T4 时间轴缺运动关键帧菱形（#10）")
+	var edsrc: String = (ed as GDScript).source_code
+	if not (edsrc.contains("_pv_fire") and edsrc.contains("_expr_check") and edsrc.contains("_tl_stop")):
+		fails += 1
+		print("EC_FAIL: T5 缺预览右下角操作/表达式速查/停止（A3+A2）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
