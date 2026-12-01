@@ -88,14 +88,17 @@ func _ready() -> void:
 			print("EC_FAIL: G4 默认角色未选")
 		ed2._on_ws_selected("danmaku")
 		ed2._on_ws_selected("chara") ## 坞缓存换装往返
-		## H【m132】弹幕工作区批：底坞=参数 tabs 重挂+中央预览+右坞色板
+		## H【m152 对换】弹幕工作区批：中央=参数 tabs（主位）+使用者；底坞=预览；右坞=色板
 		ed2._on_ws_selected("danmaku")
-		if not ed2._shell_v2.bottom_dock().is_ancestor_of(ed2._tabs):
+		if not ed2._pages["danmaku"].is_ancestor_of(ed2._tabs):
 			fails += 1
-			print("EC_FAIL: H1 参数 tabs 未迁底坞（嵌套）")
+			print("EC_FAIL: H1 参数 tabs 不在中央（m152 主次对换后应中央主位）")
+		if not ed2._shell_v2.bottom_dock().is_ancestor_of(ed2._dm_preview_holder):
+			fails += 1
+			print("EC_FAIL: H1b 预览未挂底坞（m152 对换）")
 		if ed2._dm_preview_wrap.get_child_count() < 1:
 			fails += 1
-			print("EC_FAIL: H2 中央预览未刷新")
+			print("EC_FAIL: H2 预览未刷新")
 		var pal := 0
 		for c in ed2._shell_v2.right_dock().get_children():
 			pal += c.get_child_count()
@@ -253,7 +256,7 @@ func _ready() -> void:
 		ed2._on_ws_selected("danmaku")
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var brow_r: HBoxContainer = ed2._shell_v2.bottom_dock().get_child(0)
+		var brow_r: VBoxContainer = ed2._shell_v2.bottom_dock().get_child(0) ## 【m152 对换】底坞=预览（VBox）
 		if brow_r.size.y < 100.0:
 			fails += 1
 			print("EC_FAIL: R1 底坞参数面板仍压条（h=%d——#1 EXPAND 未生效）" % int(brow_r.size.y))
