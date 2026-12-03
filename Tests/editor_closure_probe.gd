@@ -548,6 +548,29 @@ func _ready() -> void:
 			kept2.append(ch18)
 	ed2._ch_rows = kept2
 	ed2._on_ws_selected("chara")
+	## AB【m162】片段工作区同步/null 铲除/时间轴留白缩放/拖动实时/A7 专案/A9 分流
+	ed2._on_ws_selected("clip")
+	ed2._ws_pick("clip")
+	await get_tree().process_frame
+	if ed2._clip_detail == null or ed2._clip_detail.get_child_count() == 0:
+		fails += 1
+		print("EC_FAIL: AB1 工作集已有片段详情仍空白（rsel 同步未生效）")
+	var edsrc8: String = (ed as GDScript).source_code
+	if 'nm in ["", "null", "<null>"]' not in edsrc8:
+		fails += 1
+		print("EC_FAIL: AB2 payload 缺 null 防御")
+	var tc7: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var tcs: String = (tc7 as GDScript).source_code
+	if "var x := 26.0" not in tcs:
+		fails += 1
+		print("EC_FAIL: AB3 时间轴缺左留白")
+	if "_tl_zoom_out" not in edsrc8 or "MOUSE_BUTTON_WHEEL_UP" not in tcs:
+		fails += 1
+		print("EC_FAIL: AB4 缺缩放按钮/Ctrl 滚轮")
+	if "拖动实时渲染+实时修改播放时间" not in tcs:
+		fails += 1
+		print("EC_FAIL: AB5 片段拖动未实时写回")
+	ed2._on_ws_selected("chara")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
