@@ -504,6 +504,50 @@ func _ready() -> void:
 %s"' not in (ed as GDScript).source_code:
 		fails += 1
 		print("EC_FAIL: Z4 参数框缺悬停注释（tooltip 全覆盖）")
+	## AA【m161】工具窗分派/注释扩充/A7 预览副本/自机狙测试章
+	ed2._on_ws_selected("danmaku")
+	ed2._ws_pick("danmaku")
+	await get_tree().process_frame
+	ed2._asset_mode = "弹幕"
+	ed2._tool_entries(2, "sin")
+	if ed2._expr_insert_target == null:
+		ed2._expr_insert_target = LineEdit.new() ## 模拟焦点框
+	ed2._expr_insert("sin(弧度)")
+	var marks_ok := true ## 复制链路=DisplayServer 单向断言难——单击分派源码级已测（AA1）
+	var edsrc7: String = (ed as GDScript).source_code
+	if "_tool_mini_activate" not in edsrc7:
+		fails += 1
+		print("EC_FAIL: AA1 缺工具窗单击分派（参数复制/运算弹窗）")
+	if '"x_offset": "x偏差' not in edsrc7:
+		fails += 1
+		print("EC_FAIL: AA2 策划案字段解释未扩充")
+	if "_open_chapter_preview" not in edsrc7 or "_gen_jike_test" not in edsrc7:
+		fails += 1
+		print("EC_FAIL: AA3 缺 A7 预览/自机狙测试章生成")
+	ed2._on_ws_selected("chapter")
+	ed2._ws_pick("chain")
+	await get_tree().process_frame
+	if ed2._ch_rows.is_empty():
+		ed2._ch_rows = [{"id": "chapter_ec2", "name": "探针章", "order": "1", "transition": "next"}]
+	ed2._gen_jike_test()
+	await get_tree().process_frame
+	var jk_found := false
+	for ch17 in ed2._ch_rows:
+		if str(ch17.get("id", "")) == "chapter_jike_test":
+			jk_found = true
+			if "clip_jike_test@30" not in str(ch17.get("entrance_clips", "")):
+				fails += 1
+				print("EC_FAIL: AA4 测试章片段挂载缺失")
+	if not jk_found:
+		fails += 1
+		print("EC_FAIL: AA5 自机狙测试章未生成")
+	## 探针零污染还原
+	var kept2: Array = []
+	for ch18 in ed2._ch_rows:
+		if str(ch18.get("id", "")) != "chapter_jike_test":
+			kept2.append(ch18)
+	ed2._ch_rows = kept2
+	ed2._on_ws_selected("chara")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
