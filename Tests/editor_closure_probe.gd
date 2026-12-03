@@ -571,6 +571,68 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AB5 片段拖动未实时写回")
 	ed2._on_ws_selected("chara")
+	## AC【m164】A7 v2.2（快照真采样+kpath+全信号+角色渲染）+ A9 分流导出与 ContentFS 哨兵
+	var cd_ac := ClipData.new()
+	cd_ac.clip_name = "ec_snap_clip"
+	cd_ac.length_ticks = 10
+	cd_ac.end_tick = 10
+	cd_ac.ticks = {0: ["demo_aimed"]}
+	var sn_ac: Dictionary = cd_ac.ensure_snap(func(nm: String) -> DanmakuEventData:
+		var e0: DanmakuEventData = GameGlobals.get_event(nm)
+		return e0 if e0 != null else THXKit.get_event(nm))
+	if not cd_ac.is_snap_valid() or int(sn_ac.get("expire_frame", 0)) <= 0 or (sn_ac.get("frames", {}) as Dictionary).is_empty():
+		fails += 1
+		print("EC_FAIL: AC1 ClipData.ensure_snap 采样失败")
+	var cp_cls_ac: GDScript = load(THXKit.kpath("res://addons/thx_gamekit/editor/ui_v2/chapter_preview.gd"))
+	if cp_cls_ac == null:
+		fails += 1
+		print("EC_FAIL: AC2 chapter_preview.gd 加载失败")
+	else:
+		var cp_ac: Node2D = cp_cls_ac.new()
+		cp_ac.setup([{"id": "ch_ec_ac", "name": "AC测试", "order": "1", "entrance_clips": "ec_snap_clip@10",
+			"chars": "BossAC:0:200:200,100:stay", "local_triggers": "starter:toast(AC启动)"}], 0, {"ec_snap_clip": 10}, 0)
+		add_child(cp_ac)
+		await get_tree().process_frame
+		if cp_ac.stage == null or cp_ac.flow == null or not bool(cp_ac.stage.get("embedded_mode")):
+			fails += 1
+			print("EC_FAIL: AC2b chapter_preview 内嵌 stage/flow 初始化失败")
+		cp_ac.queue_free()
+	## AC3 A9 分流导出实测（关卡包 role=level + 共用包 public.thxe role=public）
+	var a9_dir := ProjectSettings.globalize_path("res://Tests/_ec_a9_tmp")
+	DirAccess.make_dir_recursive_absolute(a9_dir)
+	var lvl_p := a9_dir.path_join("stage_ac.thxe")
+	var pub_p := a9_dir.path_join("public.thxe")
+	var old_ch_rows: Array = (ed2._ch_rows as Array).duplicate(true)
+	if ed2._ch_rows.is_empty():
+		ed2._ch_rows = [{"id": "ch_a9", "name": "A9章", "order": "1", "transition": "next"}]
+	ed2._save_package(lvl_p, "thxe")
+	ed2._ch_rows = old_ch_rows
+	var zr_lvl := ZIPReader.new()
+	var zr_pub := ZIPReader.new()
+	var ac3_ok := zr_lvl.open(lvl_p) == OK and zr_pub.open(pub_p) == OK
+	if ac3_ok:
+		var f_lvl := zr_lvl.get_files()
+		var f_pub := zr_pub.get_files()
+		var mlvl: Variant = JSON.parse_string(zr_lvl.read_file("manifest.json").get_string_from_utf8()) if f_lvl.has("manifest.json") else {}
+		var mpub: Variant = JSON.parse_string(zr_pub.read_file("manifest.json").get_string_from_utf8()) if f_pub.has("manifest.json") else {}
+		if not f_lvl.has("chapters.csv") or str((mlvl as Dictionary).get("role", "")) != "level":
+			ac3_ok = false
+		if not f_pub.has("danmaku_clip.csv") or str((mpub as Dictionary).get("role", "")) != "public":
+			ac3_ok = false
+		zr_lvl.close()
+		zr_pub.close()
+	if not ac3_ok:
+		fails += 1
+		print("EC_FAIL: AC3 A9 模块归属分流导出校验失败 lvl=%s pub=%s" % [str(FileAccess.file_exists(lvl_p)), str(FileAccess.file_exists(pub_p))])
+	## AC4 ContentFS 哨兵：真 public.thxe 通过 / 假冒（role=level）报警
+	var chk_pub := ContentFS.check_public_integrity(pub_p)
+	var chk_fake := ContentFS.check_public_integrity(lvl_p)
+	if chk_pub != "" or chk_fake == "":
+		fails += 1
+		print("EC_FAIL: AC4 ContentFS public 哨兵异常 pub='%s' fake='%s'" % [chk_pub, chk_fake])
+	DirAccess.remove_absolute(lvl_p)
+	DirAccess.remove_absolute(pub_p)
+	DirAccess.remove_absolute(a9_dir)
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
