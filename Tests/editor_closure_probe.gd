@@ -435,6 +435,28 @@ func _ready() -> void:
 	if "_drop_active" not in (tc6 as GDScript).source_code:
 		fails += 1
 		print("EC_FAIL: W5 缺拖放落点实时预览（可视化冲突正解）")
+	## X【m158】A9 public 保留名+A4 工具标签+A10 指引窗（源码级+运行级）
+	var edsrc5: String = (ed as GDScript).source_code
+	if "public 为共用数据保留名" not in edsrc5:
+		fails += 1
+		print("EC_FAIL: X1 缺 public 保留名拦截（A9①）")
+	if "_build_dm_tool_tab" not in edsrc5 or "_tool_entries" not in edsrc5:
+		fails += 1
+		print("EC_FAIL: X2 右坞缺工具标签（A4）")
+	else:
+		ed2._on_ws_selected("danmaku")
+		await get_tree().process_frame
+		var entries: Array = ed2._tool_entries(2, "sin")
+		if entries.is_empty() or not str(entries[0]).begins_with("sin("):
+			fails += 1
+			print("EC_FAIL: X3 工具目录条目空/键错（A4 数据源）")
+	if "_open_help_panel" not in edsrc5:
+		fails += 1
+		print("EC_FAIL: X4 缺双击/指引窗（A10）")
+	var cfsrc: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/content_fs.gd")
+	if "public.thxe 哨兵" not in (cfsrc as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: X5 ContentFS 缺 public 哨兵（A9②）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
