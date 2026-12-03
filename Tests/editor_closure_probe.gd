@@ -488,6 +488,22 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: Y6 缺 public 铺底（A9① 索引链）")
 	ed2._on_ws_selected("chara")
+	## Z【m160】拖动微调/复原+底坞迷你窗+全参数 tooltip
+	var fmsrc: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/firemap_canvas.gd")
+	if "Shift=微调（位移 1/5）" not in (fmsrc as GDScript).source_code or "_drag_snap" not in (fmsrc as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: Z1 firemap 缺微调/复原（Shift/Ctrl）")
+	var fcsrc: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/field_canvas.gd")
+	if "Shift=微调 1/5" not in (fcsrc as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: Z2 field 缺微调/复原")
+	if "_make_tool_mini" not in edsrc6 and "_make_tool_mini" not in (ed as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: Z3 底坞缺变量/运算迷你窗")
+	if 'w.tooltip_text = "%s
+%s"' not in (ed as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: Z4 参数框缺悬停注释（tooltip 全覆盖）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
