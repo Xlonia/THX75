@@ -457,6 +457,37 @@ func _ready() -> void:
 	if "public.thxe 哨兵" not in (cfsrc as GDScript).source_code:
 		fails += 1
 		print("EC_FAIL: X5 ContentFS 缺 public 哨兵（A9②）")
+	## Y【m159】A4 布局/A10 注释/A9②③/A12 函数节点（源码级+运行级）
+	var edsrc6: String = (ed as GDScript).source_code
+	if "右坞宽度不够——垂直改水平" not in edsrc6:
+		fails += 1
+		print("EC_FAIL: Y1 展示卡开关列未下移（A4）")
+	if "_PARAM_DOCS" not in edsrc6 or "tooltip_text = str(_PARAM_DOCS.get" not in edsrc6:
+		fails += 1
+		print("EC_FAIL: Y2 缺参数悬停注释表（A10 延伸）")
+	if "_open_project_lib" not in edsrc6 or "module_owner" not in edsrc6:
+		fails += 1
+		print("EC_FAIL: Y3 缺工程资源库/模块归属设置（A9②③）")
+	ed2._on_ws_selected("logic")
+	await get_tree().process_frame
+	ed2._ng_add("func")
+	await get_tree().process_frame
+	var fnode: Dictionary = {}
+	if ed2._ng != null:
+		for n15 in ed2._ng.nodes:
+			if str(n15.get("type", "")) == "func":
+				fnode = n15
+	if fnode.is_empty():
+		fails += 1
+		print("EC_FAIL: Y4 函数节点未生成（A12）")
+	elif int(fnode.get("params", []).size()) == 0:
+		fails += 1
+		print("EC_FAIL: Y5 函数节点无形参（FlowSignature.params_of 未注入）")
+	var cfsrc2: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/content_fs.gd")
+	if "public.thxe 铺底" not in (cfsrc2 as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: Y6 缺 public 铺底（A9① 索引链）")
+	ed2._on_ws_selected("chara")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
