@@ -633,6 +633,50 @@ func _ready() -> void:
 	DirAccess.remove_absolute(lvl_p)
 	DirAccess.remove_absolute(pub_p)
 	DirAccess.remove_absolute(a9_dir)
+	ed2._on_ws_selected("chara")
+	## AD【m165】部署检测实现案（只读取证）+章节 .thx 资源+A12 v2 节点内输入框
+	var ngsrc: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/node_graph.gd")
+	var ngs: String = (ngsrc as GDScript).source_code
+	if "_open_param_editor" not in ngs or "_param_slot_rect" not in ngs:
+		fails += 1
+		print("EC_FAIL: AD1 节点图缺节点内形参输入框（A12 v2）")
+	ed2._on_ws_selected("logic")
+	await get_tree().process_frame
+	ed2._ng_add("func")
+	await get_tree().process_frame
+	var fnode_ad: Dictionary = {}
+	if ed2._ng != null:
+		for n_ad in ed2._ng.nodes:
+			if str(n_ad.get("type", "")) == "func":
+				fnode_ad = n_ad
+	var ad2_ok := false
+	if not fnode_ad.is_empty() and (fnode_ad.get("params", []) as Array).size() > 0:
+		var p_ad: Dictionary = (fnode_ad.get("params", []) as Array)[0]
+		ad2_ok = str(p_ad.get("kind", "")) == "value" ## 【A12 v2】value=节点内输入框形态
+	if not ad2_ok:
+		fails += 1
+		print("EC_FAIL: AD2 函数节点形参未转 value 槽（A12 v2）")
+	var edsrc9: String = (ed as GDScript).source_code
+	if "导出章节 .thx" not in edsrc9:
+		fails += 1
+		print("EC_FAIL: AD3 块链页缺「导出章节 .thx」按钮")
+	## AD4 运行级：.thx 载荷含 chapters.csv（作者令：章节也保存为 .thx 资源）
+	var thx_p: String = ProjectSettings.globalize_path("res://Tests/_ec_ad_tmp.thx")
+	if ed2._ch_rows.is_empty():
+		ed2._ch_rows = [{"id": "ch_ad", "name": "AD章", "order": "1", "transition": "next"}]
+	ed2._save_package(thx_p, "thx")
+	var zr_ad := ZIPReader.new()
+	if zr_ad.open(thx_p) == OK:
+		var f_ad := zr_ad.get_files()
+		var m_ad: Variant = JSON.parse_string(zr_ad.read_file("manifest.json").get_string_from_utf8()) if f_ad.has("manifest.json") else {}
+		if not f_ad.has("chapters.csv") or str((m_ad as Dictionary).get("role", "")) != "mod":
+			fails += 1
+			print("EC_FAIL: AD4 .thx 缺 chapters.csv 或 role 异常 files=%s role=%s" % [str(f_ad.has("chapters.csv")), str((m_ad as Dictionary).get("role", "缺"))])
+		zr_ad.close()
+	else:
+		fails += 1
+		print("EC_FAIL: AD4 .thx 写盘失败")
+	DirAccess.remove_absolute(thx_p)
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
