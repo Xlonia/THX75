@@ -677,6 +677,50 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AD4 .thx 写盘失败")
 	DirAccess.remove_absolute(thx_p)
+	ed2._on_ws_selected("chara")
+	## AE【m166】部署检测简化动码（name 判定·去兜底·模板模式）+A4 右坞两页签重构
+	## AE1 模板模式运行级：改 name=THXGameKit → _is_project_env()=false → 恢复
+	var name_backup: Variant = ProjectSettings.get_setting("application/config/name", "")
+	ProjectSettings.set_setting("application/config/name", "THXGameKit")
+	var tpl_mode: bool = not ed2._is_project_env()
+	ProjectSettings.set_setting("application/config/name", name_backup)
+	var proj_mode: bool = ed2._is_project_env()
+	if not tpl_mode or not proj_mode:
+		fails += 1
+		print("EC_FAIL: AE1 name 判定异常 tpl=%s proj=%s" % [str(tpl_mode), str(proj_mode)])
+	## AE2 模板导出运行级：改名后 _export_template_thxe 产出 role=template 单文件
+	## （路径参数化——headless 沙箱对 user:// 写拒绝（user-rules 37），探针走 res://）
+	ProjectSettings.set_setting("application/config/name", "THXGameKit")
+	var tpl_out: String = ProjectSettings.globalize_path("res://Tests/_ec_tpl_tmp.thxe")
+	ed2._export_template_thxe(tpl_out)
+	ProjectSettings.set_setting("application/config/name", name_backup)
+	var zr_tpl := ZIPReader.new()
+	if zr_tpl.open(tpl_out) == OK:
+		var m_tpl: Variant = JSON.parse_string(zr_tpl.read_file("manifest.json").get_string_from_utf8()) if zr_tpl.get_files().has("manifest.json") else {}
+		if str((m_tpl as Dictionary).get("role", "")) != "template" or not zr_tpl.get_files().has("danmaku_clip.csv"):
+			fails += 1
+			print("EC_FAIL: AE2 模板包 role/载荷异常 role=%s" % str((m_tpl as Dictionary).get("role", "缺")))
+		zr_tpl.close()
+	else:
+		fails += 1
+		print("EC_FAIL: AE2 模板包未产出：%s" % tpl_out)
+	if FileAccess.file_exists(tpl_out):
+		DirAccess.remove_absolute(tpl_out)
+	var edsrc10: String = (ed as GDScript).source_code
+	if "my_templates.thxp" not in edsrc10 or "_save_template_data" not in edsrc10:
+		fails += 1
+		print("EC_FAIL: AE2b 缺模板保存链")
+	## AE3 运动走向=章节维度（moves 展示+选章联动——旧版挂片段事件位=名不符已重构）
+	if "_kf_pick" not in edsrc10 or "moves 关键帧" not in edsrc10:
+		fails += 1
+		print("EC_FAIL: AE3 运动走向页未转章节 moves 展示")
+	## AE4 触发器页=可编辑+作用域+合法模板（旧版只读 Label+模板缺类型前缀）
+	if "_trig_row_write" not in edsrc10 or "globe_triggers——globe_ 前缀语义" not in edsrc10:
+		fails += 1
+		print("EC_FAIL: AE4 触发器页缺可编辑/作用域")
+	if "threshold:chaptertime>=60=toast(到位)" not in edsrc10:
+		fails += 1
+		print("EC_FAIL: AE4b 触发器模板缺类型前缀（旧版 ticker 兜底雪崩族）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
