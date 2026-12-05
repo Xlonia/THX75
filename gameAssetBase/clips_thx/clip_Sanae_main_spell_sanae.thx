@@ -1,0 +1,14 @@
+THX1
+{
+	"fmt": "THX1",
+	"name": "clip_Sanae_main_spell_sanae",
+	"payload": {
+		"clips_csv": [
+			"clip_Sanae_main_spell_sanae,6,\"{\"\"0\"\":[\"\"spell_sanae\"\"]}\",legacy,1,"
+		],
+		"events_csv": {
+			"IsDanmakuRegular": "event_name,slot,timeline_frame,tag,texture,color,saturation,hue,alpha,pass,repeat_time,repeat_freq,range,is_abs_coord,dmg,dmg_mode,dmg_allow_moderate,rate,pattern,danmaku_size_muti,is_phy,is_cannon,x_offset,y_offset,speed,x,y,func,alarm,alarm_shader_alpha,laser_n_step,laser_render_scale,targe,targe_offsetx,targe_offsety,acc,turn_arg,speed_max,lost_max,lost_min,lost_if,explode_condit,release_condit,explode,release,can_destroy,oob_mode,rotate_range,rotate_div,rotate_rate,rotate_offset,rotate_sequence,rotate_pingpong,rotate_delay,color_r,color_g,color_b,color_ab,clash,active,clash_ddm,inherit_when,release_when,inherit,spin_x,spin_y,hitbox,suppress_exempt,nearclear,death_evs,spawn_conv\nspell_sanae,main,-1,IsDanmakuRegular,spell0,3bff40,1.0,0.0,256,,10,3,200,0,1,N,1,1,1,0.8,0,1,0,0,2,gettarget(x),gettarget(y),,0,256,1,1,,0.0,0.0,0.0,0.0,0.0,0.0,0.0,,,,,,0,2,1.0,2,3,0.0,cw,0.0,10,,,,0,0,0,,,,,0,0,,0,0,,\n"
+		}
+	},
+	"role": "clips"
+}

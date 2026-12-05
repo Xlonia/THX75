@@ -735,7 +735,7 @@ func _ready() -> void:
 	af_cd.length_ticks = 5
 	af_cd.end_tick = 5
 	af_cd.ticks = {0: ["af_root_ev"]}
-	af_cd.dialogic = "timeline_af_test"
+	af_cd.dialog = "timeline_af_test"
 	GameGlobals.editor_clips.append(af_cd)
 	var af_path: String = ProjectSettings.globalize_path("res://Tests/_ec_af_tmp.thx")
 	ed2._export_thx_code(af_path, "clips", "af_clip", af_cd, [])
@@ -782,9 +782,9 @@ func _ready() -> void:
 		print("EC_FAIL: AF3 events 代码态/BFS 引用链缺失")
 	## AF4 对话链条 6 列 round trip
 	var rt := ClipData.parse_csv(ClipData.save_csv([af_merged]))
-	if rt.size() != 1 or str((rt[0] as ClipData).dialogic) != "timeline_af_test":
+	if rt.size() != 1 or str((rt[0] as ClipData).dialog) != "timeline_af_test":
 		fails += 1
-		print("EC_FAIL: AF4 dialogic 第 6 列 round trip 失败")
+		print("EC_FAIL: AF4 dialog 第 6 列 round trip 失败")
 	## AF5 判定盒绘制器（源码级+子窗组件存在）
 	var hp_src: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/hitbox_painter.gd")
 	var hp_s: String = (hp_src as GDScript).source_code

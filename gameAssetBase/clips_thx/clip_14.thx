@@ -1,0 +1,12 @@
+THX1
+{
+	"fmt": "THX1",
+	"name": "clip_14",
+	"payload": {
+		"clips_csv": [
+			"clip_14,1,\"{}\",,1,"
+		],
+		"events_csv": {}
+	},
+	"role": "clips"
+}
