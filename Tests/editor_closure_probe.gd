@@ -804,6 +804,22 @@ func _ready() -> void:
 		if not str(c9.clip_name).begins_with("af_clip"):
 			kept_cl.append(c9)
 	GameGlobals.editor_clips = kept_cl
+	## AG【m170】角色剪辑定稿落地：MotionData（新二字段）+chara_clips 列+setclip/removeclip 宿主操作
+	var md_cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/flow/motion_data.gd")
+	var md_ag = md_cls.from_payload({"name": "ag_motion", "begin_x": "50", "vanish": "30", "x": "t*0.5", "speed": "1.5"})
+	var md_rt = md_cls.parse_thx(md_ag.to_thx())
+	if md_rt == null or str(md_rt.begin_x) != "50" or str(md_rt.vanish) != "30":
+		fails += 1
+		print("EC_FAIL: AG1 MotionData THX1 role=motion round trip 失败")
+	var cc_ag: Array = ChapterData.parse_chara_clips("boss:clip_a@30;mob1:clip_b@60")
+	if cc_ag.size() != 2 or str(cc_ag[0].get("chara")) != "boss" or int(cc_ag[1].get("tick")) != 60:
+		fails += 1
+		print("EC_FAIL: AG2 chara_clips 解析失败")
+	var basrc: GDScript = load("res://addons/thxgamekit/kit/addons/keshinozo/versus/battle_arena.gd")
+	var bas: String = (basrc as GDScript).source_code
+	if '"setclip"' not in bas or '"removeclip"' not in bas:
+		fails += 1
+		print("EC_FAIL: AG3 宿主缺 setclip/removeclip 操作（作者策划案定稿）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
