@@ -721,6 +721,89 @@ func _ready() -> void:
 	if "threshold:chaptertime>=60=toast(到位)" not in edsrc10:
 		fails += 1
 		print("EC_FAIL: AE4b 触发器模板缺类型前缀（旧版 ticker 兜底雪崩族）")
+	## AF【m167】.thx 代码态（作者批复）+对话链条占位+判定盒绘制器
+	## AF1 前置：造事件 B（叶子）+事件 A（explode 引用 B）+片段（ticks 引用 A+dialogic）
+	var ev_b: DanmakuEventData = DanmakuEventData.new()
+	ev_b.event_name = "af_leaf_ev"
+	var ev_a: DanmakuEventData = DanmakuEventData.new()
+	ev_a.event_name = "af_root_ev"
+	ev_a.explode = "af_leaf_ev"
+	ed2.events.append(ev_b)
+	ed2.events.append(ev_a)
+	var af_cd := ClipData.new()
+	af_cd.clip_name = "af_clip"
+	af_cd.length_ticks = 5
+	af_cd.end_tick = 5
+	af_cd.ticks = {0: ["af_root_ev"]}
+	af_cd.dialogic = "timeline_af_test"
+	GameGlobals.editor_clips.append(af_cd)
+	var af_path: String = ProjectSettings.globalize_path("res://Tests/_ec_af_tmp.thx")
+	ed2._export_thx_code(af_path, "clips", "af_clip", af_cd, [])
+	var af_txt := FileAccess.get_file_as_string(af_path)
+	if not af_txt.begins_with("THX1"):
+		fails += 1
+		print("EC_FAIL: AF1 代码态 .thx 缺 THX1 头")
+	var af_doc: Variant = JSON.parse_string(af_txt.substr(5).strip_edges())
+	var af_ok: bool = af_doc is Dictionary and str((af_doc as Dictionary).get("role", "")) == "clips"
+	var af_pl: Dictionary = (af_doc as Dictionary).get("payload", {}) as Dictionary if af_ok else {}
+	var ev_csv_str: String = str((af_pl.get("events_csv", {}) as Dictionary).get("IsDanmakuRegular", ""))
+	if not af_ok or not (af_pl.get("clips_csv", []) as Array).size() > 0 or not ev_csv_str.contains("af_leaf_ev"):
+		fails += 1
+		print("EC_FAIL: AF1b 代码态载荷缺片段/自包含引用链事件 keys=%s" % str((af_pl.get("events_csv", {}) as Dictionary).keys()))
+	## AF2 并入防重名：同片段名已存在→_1 后缀+ticks 引用重写
+	var clips_before: int = GameGlobals.editor_clips.size()
+	ed2._load_package(af_path) ## THX1 代码态分流
+	var af_merged: ClipData = null
+	for c3 in GameGlobals.editor_clips:
+		if str(c3.clip_name).begins_with("af_clip"):
+			af_merged = c3
+	## 断链检查：并入片段的 ticks 引用必须全部可解析（改名后引用同步重写——作者批复③）
+	var ren_ok := false
+	if af_merged != null:
+		ren_ok = str(af_merged.clip_name) == "af_clip_1"
+		var ev_names := {}
+		for e10 in ed2.events:
+			ev_names[str(e10.event_name)] = true
+		for tk in af_merged.ticks:
+			for rn in (af_merged.ticks[tk] as Array):
+				if not ev_names.has(str(rn)):
+					ren_ok = false
+	if af_merged == null or GameGlobals.editor_clips.size() != clips_before + 1 or not ren_ok:
+		fails += 1
+		print("EC_FAIL: AF2 并入防重名/引用同步失败 clips=%d merged=%s" % [GameGlobals.editor_clips.size(), str(af_merged.clip_name if af_merged != null else "缺")])
+	## AF3 events 角色导出（BFS 引用链）
+	var af_ev_path: String = ProjectSettings.globalize_path("res://Tests/_ec_af_ev.thx")
+	ed2._export_thx_code(af_ev_path, "events", "af_root_ev", null, ["af_root_ev"])
+	var ev_txt := FileAccess.get_file_as_string(af_ev_path)
+	var ev_doc: Variant = JSON.parse_string(ev_txt.substr(5).strip_edges())
+	var ev_role_ok: bool = ev_doc is Dictionary and str((ev_doc as Dictionary).get("role", "")) == "events" and str(ev_txt).contains("af_leaf_ev")
+	if not ev_role_ok:
+		fails += 1
+		print("EC_FAIL: AF3 events 代码态/BFS 引用链缺失")
+	## AF4 对话链条 6 列 round trip
+	var rt := ClipData.parse_csv(ClipData.save_csv([af_merged]))
+	if rt.size() != 1 or str((rt[0] as ClipData).dialogic) != "timeline_af_test":
+		fails += 1
+		print("EC_FAIL: AF4 dialogic 第 6 列 round trip 失败")
+	## AF5 判定盒绘制器（源码级+子窗组件存在）
+	var hp_src: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/hitbox_painter.gd")
+	var hp_s: String = (hp_src as GDScript).source_code
+	if "_open_hitbox_painter" not in edsrc10 or "_apply" not in hp_s or "MOUSE_BUTTON_RIGHT" not in hp_s:
+		fails += 1
+		print("EC_FAIL: AF5 缺判定盒绘制子窗（左键画/右键擦）")
+	for p9 in [af_path, af_ev_path]:
+		if FileAccess.file_exists(p9):
+			DirAccess.remove_absolute(p9)
+	var kept_ev: Array[DanmakuEventData] = []
+	for e9 in ed2.events:
+		if str(e9.event_name) not in ["af_leaf_ev", "af_root_ev", "af_leaf_ev_1", "af_root_ev_1"]:
+			kept_ev.append(e9)
+	ed2.events = kept_ev
+	var kept_cl: Array = []
+	for c9 in GameGlobals.editor_clips:
+		if not str(c9.clip_name).begins_with("af_clip"):
+			kept_cl.append(c9)
+	GameGlobals.editor_clips = kept_cl
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
