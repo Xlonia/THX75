@@ -561,7 +561,7 @@ func _ready() -> void:
 		print("EC_FAIL: AB2 payload 缺 null 防御")
 	var tc7: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
 	var tcs: String = (tc7 as GDScript).source_code
-	if "var x := 26.0" not in tcs:
+	if "LABEL_W" not in tcs: ## 【m171】左留白升级=轨道树标签列（96px——原 26px 常量退役）
 		fails += 1
 		print("EC_FAIL: AB3 时间轴缺左留白")
 	if "_tl_zoom_out" not in edsrc8 or "MOUSE_BUTTON_WHEEL_UP" not in tcs:
@@ -820,6 +820,33 @@ func _ready() -> void:
 	if '"setclip"' not in bas or '"removeclip"' not in bas:
 		fails += 1
 		print("EC_FAIL: AG3 宿主缺 setclip/removeclip 操作（作者策划案定稿）")
+	## AH【m171】轨道树一期：chara_clips 长度段+背景换装点+内核 clips/bg tick+宿主消费+画布轨道树
+	var cc2: Array = ChapterData.parse_chara_clips("boss:clip_a@30:80;mob:clip_b@60")
+	if cc2.size() != 2 or int(cc2[0].get("len")) != 80 or int(cc2[1].get("len")) != -1:
+		fails += 1
+		print("EC_FAIL: AH1 chara_clips 长度段（:len）解析失败")
+	var bgc: Array = ChapterData.parse_bg_cell("a.png@200;b.png@420;plain.png")
+	if bgc.size() != 3 or int(bgc[0].get("tick")) != 200 or int(bgc[2].get("tick")) != 0 or str(bgc[2].get("name")) != "plain.png":
+		fails += 1
+		print("EC_FAIL: AH2 background 换装点（名@tick/裸名）解析失败")
+	var ah_cf: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/flow/chapter_flow.gd")
+	var ah_cfs: String = (ah_cf as GDScript).source_code
+	if "char_clip_due" not in ah_cfs or "func clips_tick" not in ah_cfs or "func bg_tick" not in ah_cfs:
+		fails += 1
+		print("EC_FAIL: AH3 内核缺 clips_tick/bg_tick（角色片段到点+背景换装点）")
+	if "_clip_slots_scan" not in bas or "_ch_char_clip_due" not in bas:
+		fails += 1
+		print("EC_FAIL: AH4 宿主缺 clip_slots 消费扫描/char_clip_due 接线")
+	var ah_tl: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var ah_tls: String = (ah_tl as GDScript).source_code
+	for need in ["_rebuild_tracks", "_extra_needed", "_pack_entrances", "cclip_len_written", "trig_moved", "bg_moved", "chara_clip_dropped", "_vrow_at_y", "double_click", "_frame_at_x"]:
+		if need not in ah_tls:
+			fails += 1
+			print("EC_FAIL: AH5 时间轴缺轨道树件：%s" % need)
+	for need2 in ["_tl_on_chara_moved", "_tl_on_cclip_moved", "_tl_on_cclip_len", "_tl_on_trig_moved", "_tl_on_bg_moved", "_tl_on_chara_clip_dropped", "_asset_ref_lines"]:
+		if need2 not in edsrc10:
+			fails += 1
+			print("EC_FAIL: AH6 编辑器缺轨道树写回/引用面板：%s" % need2)
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
