@@ -847,6 +847,11 @@ func _ready() -> void:
 		if need2 not in edsrc10:
 			fails += 1
 			print("EC_FAIL: AH6 编辑器缺轨道树写回/引用面板：%s" % need2)
+	var ah_cp: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/chapter_preview.gd")
+	var ah_cps: String = (ah_cp as GDScript).source_code
+	if "chara_clip" not in ah_cps or "_chara_origin" not in ah_cps:
+		fails += 1
+		print("EC_FAIL: AH7 预览缺角色搭载片段消费（chara_clips 入调度+角色位火力点）")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
