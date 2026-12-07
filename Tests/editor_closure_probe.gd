@@ -852,6 +852,43 @@ func _ready() -> void:
 	if "chara_clip" not in ah_cps or "_chara_origin" not in ah_cps:
 		fails += 1
 		print("EC_FAIL: AH7 预览缺角色搭载片段消费（chara_clips 入调度+角色位火力点）")
+	## AI【m172】位置页 v2+运动树面板+时间轴缺陷批+页签配色
+	var ai_mp: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
+	if ai_mp == null:
+		fails += 1
+		print("EC_FAIL: AI1 缺 motion_panel（角色运动面板）")
+	else:
+		var ai_mps: String = (ai_mp as GDScript).source_code
+		for need3 in ["_parse_track", "_snap10", "静止", "_save_motion", "to_thx", "_can_drop_data"]:
+			if need3 not in ai_mps:
+				fails += 1
+				print("EC_FAIL: AI1 运动面板缺件：%s" % need3)
+		var tr: Array = ai_mp._parse_track("m_walk@30;m_run@120;m_walk@30")
+		if tr.size() != 3 or int(tr[0]["tick"]) != 30 or str(tr[2]["name"]) != "m_run":
+			fails += 1
+			print("EC_FAIL: AI2 motion_track 解析失败（%s）" % str(tr))
+	var ai_tc: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var ai_tcs: String = (ai_tc as GDScript).source_code
+	for need4 in ["cclip_moved_cross", "cclip_selected", "_cc_sel_ri", "_snap_event", "_cc_len_nat", "_chapter_at_x"]:
+		if need4 not in ai_tcs:
+			fails += 1
+			print("EC_FAIL: AI3 时间轴缺缺陷批件：%s" % need4)
+	if "var dur := 600" in ai_tcs or "var dur := 240\n" not in ai_tcs:
+		fails += 1
+		print("EC_FAIL: AI3b 章长仍定值上限（内容驱动未落——m172 作者令）")
+	for need5 in ["_motion_panel", "_WS_TAB_COLORS", '"privates"', "_fp_field_save", '"motion"']:
+		if need5 not in edsrc10:
+			fails += 1
+			print("EC_FAIL: AI4 编辑器缺位置页/页签配色/素材库运动拖出件：%s" % need5)
+	var ai_fm: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/firemap_canvas.gd")
+	var ai_fms: String = (ai_fm as GDScript).source_code
+	if "MOUSE_BUTTON_WHEEL_UP" not in ai_fms or "var zoom" not in ai_fms:
+		fails += 1
+		print("EC_FAIL: AI5 火力点画布缺滚轮缩放（m172 作者令）")
+	var ai_cb: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/data/chara_db.gd")
+	if "motion_track" not in (ai_cb as GDScript).source_code:
+		fails += 1
+		print("EC_FAIL: AI6 chara_db 缺 motion_track 自愈列")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
