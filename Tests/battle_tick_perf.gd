@@ -13,6 +13,7 @@ var _proc: Array[float] = []
 func _ready() -> void:
 	if STRESS:
 		GameGlobals.apply_stress_override(true)
+		
 	arena = load("res://scenes/battle_arena.tscn").instantiate()
 	add_child(arena)
 	await get_tree().process_frame
