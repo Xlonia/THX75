@@ -922,6 +922,36 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AJ5 同名实例装箱失败 lanes=%d pk=%s" % [lanes, str(pk)])
 	aj_c2.queue_free()
+	## AK【m174】实例标+入场 len+保存链实证（ContentFS 建档→素材库可见）
+	var ak_tg: Dictionary = ChapterData.split_chara_tag("mob#2")
+	if str(ak_tg["base"]) != "mob" or str(ak_tg["tag"]) != "mob#2":
+		fails += 1
+		print("EC_FAIL: AK1 实例标拆分失败（%s）" % str(ak_tg))
+	var ak_ce: Array = ChapterData.parse_char_entries("mob#2:0:300:200,90:stay")
+	if ak_ce.size() != 1 or str(ak_ce[0].get("base")) != "mob" or str(ak_ce[0].get("name")) != "mob#2":
+		fails += 1
+		print("EC_FAIL: AK1b 出场条目 base/tag 解析失败")
+	var ak_en: Array = ChapterData.parse_entrance("clip_a@30:20;clip_b@100")
+	if ak_en.size() != 2 or int(ak_en[0].get("len")) != 20 or int(ak_en[1].get("len")) != -1 or int(ak_en[1].get("tick")) != 100:
+		fails += 1
+		print("EC_FAIL: AK2 入场 len 解析失败（%s）" % str(ak_en))
+	## AK3 保存链实证：面板建档（ContentFS）→素材库「角色运动」扫描可见→清场
+	var ak_mp3: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
+	var ak_p = ak_mp3.new()
+	ak_p._new_motion("ak_probe_m1")
+	var ak_seen := false
+	for f12 in ContentFS.list_dir("gameAssetBase/chara/motion"):
+		if str(f12) == "ak_probe_m1.thx":
+			ak_seen = true
+	var ak_txt := ContentFS.read_text("gameAssetBase/chara/motion/ak_probe_m1.thx")
+	var ak_round: Variant = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/flow/motion_data.gd") as GDScript).parse_thx(ak_txt)
+	if not ak_seen or ak_round == null or str(ak_round.name) != "ak_probe_m1":
+		fails += 1
+		print("EC_FAIL: AK3 运动建档→ContentFS 可见/读回失败（seen=%s txt_len=%d）" % [str(ak_seen), ak_txt.length()])
+	var ak_del := DirAccess.open(ContentFS.rpath("gameAssetBase/chara/motion") if ContentFS.rpath("gameAssetBase/chara/motion") != "" else ProjectSettings.globalize_path("res://gameAssetBase/chara/motion"))
+	if ak_del != null and ak_del.file_exists("ak_probe_m1.thx"):
+		ak_del.remove("ak_probe_m1.thx") ## 探针零污染还原
+	ak_p.free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
