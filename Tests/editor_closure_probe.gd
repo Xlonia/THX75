@@ -889,6 +889,39 @@ func _ready() -> void:
 	if "motion_track" not in (ai_cb as GDScript).source_code:
 		fails += 1
 		print("EC_FAIL: AI6 chara_db 缺 motion_track 自愈列")
+	## AJ【m173】同名实例分键+角色选取+运动三件套+终止符联动+事件帧刻度
+	var aj_cf: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/flow/chapter_flow.gd")
+	var aj_cfs: String = (aj_cf as GDScript).source_code
+	if '"|" + str(i)' not in aj_cfs or "func _ch_entered_any" not in aj_cfs:
+		fails += 1
+		print("EC_FAIL: AJ1 内核缺同名实例分键/名字级在场门（道中杂兵同出）")
+	var aj_tl: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var aj_tcs2: String = (aj_tl as GDScript).source_code
+	for need7 in ["_pack_chara", "_chara_lane_count", "chara_selected", "_ch_sel_ri", "_draw_event_ticks", "_cc_len_nat"]:
+		if need7 not in aj_tcs2:
+			fails += 1
+			print("EC_FAIL: AJ2 时间轴缺 m173 件：%s" % need7)
+	for need8 in ["_tl_on_chara_selected", "_tl_sync_lengths", "_fp_field_save"]:
+		if need8 not in edsrc10:
+			fails += 1
+			print("EC_FAIL: AJ3 编辑器缺 m173 件：%s" % need8)
+	var ai_mp2: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
+	var ai_mps2: String = (ai_mp2 as GDScript).source_code
+	for need9 in ["_new_motion", "_open_motion", "_refresh_open_list", "_motion_path"]:
+		if need9 not in ai_mps2:
+			fails += 1
+			print("EC_FAIL: AJ4 运动面板缺新建/打开/保存件：%s" % need9)
+	## AJ5 同名装箱功能断言（同章重叠同名实例→两行不重叠）
+	var aj_c2 = aj_tl.new()
+	aj_c2.clip_lengths = {"clip_x": 30}
+	var aj_rows := [{"id": "aj", "name": "同名章", "order": "1", "chars": "mob:0:300:200,90:stay;mob:100:400:100,100:stay"}]
+	aj_c2.set_rows(aj_rows)
+	var lanes: int = aj_c2._chara_lane_count("mob")
+	var pk: Array = aj_c2._pack_chara(aj_rows[0], "mob")
+	if lanes != 2 or pk.size() != 2 or int(pk[0]["lane"]) == int(pk[1]["lane"]):
+		fails += 1
+		print("EC_FAIL: AJ5 同名实例装箱失败 lanes=%d pk=%s" % [lanes, str(pk)])
+	aj_c2.queue_free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
