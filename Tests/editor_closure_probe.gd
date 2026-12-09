@@ -839,7 +839,7 @@ func _ready() -> void:
 		print("EC_FAIL: AH4 宿主缺 clip_slots 消费扫描/char_clip_due 接线")
 	var ah_tl: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
 	var ah_tls: String = (ah_tl as GDScript).source_code
-	for need in ["_rebuild_tracks", "_extra_needed", "_pack_entrances", "cclip_len_written", "trig_moved", "bg_moved", "chara_clip_dropped", "_vrow_at_y", "double_click", "_frame_at_x"]:
+	for need in ["_rebuild_tracks", "_extra_needed", "_pack_entrances", "cclip_len_written", "trig_moved", "bg_moved", "chara_clip_dropped", "_vrow_at_y", "double_click", "_frame_at_x", "TICK_FRAMES", "_chaptertime_frames"]:
 		if need not in ah_tls:
 			fails += 1
 			print("EC_FAIL: AH5 时间轴缺轨道树件：%s" % need)
@@ -869,7 +869,7 @@ func _ready() -> void:
 			print("EC_FAIL: AI2 motion_track 解析失败（%s）" % str(tr))
 	var ai_tc: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
 	var ai_tcs: String = (ai_tc as GDScript).source_code
-	for need4 in ["cclip_moved_cross", "cclip_selected", "_cc_sel_ri", "_snap_event", "_cc_len_nat", "_chapter_at_x"]:
+	for need4 in ["cclip_moved_cross", "cclip_selected", "_cc_sel_ri", "_cc_len_nat", "_chapter_at_x", "TICK_FRAMES"]:
 		if need4 not in ai_tcs:
 			fails += 1
 			print("EC_FAIL: AI3 时间轴缺缺陷批件：%s" % need4)
@@ -952,6 +952,42 @@ func _ready() -> void:
 	if ak_del != null and ak_del.file_exists("ak_probe_m1.thx"):
 		ak_del.remove("ak_probe_m1.thx") ## 探针零污染还原
 	ak_p.free()
+	## AM【m176 B1 时基契约】四处对照（编辑器 est / 内核 flow_until 同一算法帧制）
+	var probe_cl := ClipData.new()
+	probe_cl.clip_name = "am_probe_cl"
+	probe_cl.end_tick = 100
+	probe_cl.length_ticks = 100
+	THXKit.clips["am_probe_cl"] = probe_cl
+	var am_tl: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var am_c = am_tl.new()
+	am_c.clip_lengths = {"am_probe_cl": 100}
+	var am_row := {"id": "am", "name": "对照章", "order": "1", "entrance_clips": "am_probe_cl@600", "chars": "", "chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}
+	am_c.set_rows([am_row])
+	var am_est: int = am_c._est_dur(am_row)
+	var am_cf: ChapterFlow = ChapterFlow.new()
+	am_cf.frames = 0
+	var am_uf: int = am_cf.flow_until(am_row)
+	am_c.queue_free()
+	am_cf.free()
+	if am_est != 600 + 600 + 30 or am_uf != 600 + 600 + 60:
+		fails += 1
+		print("EC_FAIL: AM1 时基对照失败 est=%d flow_until=%d（期望 1230/1260——tick=6 帧·入场@=帧）" % [am_est, am_uf])
+	## AM2 len 帧制（len=帧：裁剪 120 帧=2 秒）
+	var am_row2 := {"id": "am2", "name": "裁剪章", "order": "2", "entrance_clips": "am_probe_cl@0:120", "chars": "", "chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}
+	am_c.set_rows([am_row2])
+	var am_est2: int = am_c._est_dur(am_row2)
+	var am_cf2: ChapterFlow = ChapterFlow.new()
+	var am_uf2: int = am_cf2.flow_until(am_row2)
+	am_cf2.free()
+	if am_est2 != maxi(240, 120 + 30) or am_uf2 != maxi(600, 120 + 60):
+		fails += 1
+		print("EC_FAIL: AM2 len 帧制失败 est=%d uf=%d（期望地板 240/600——len=帧生效）" % [am_est2, am_uf2])
+	## AM3 chaptertime 触发器时间提取（阈值 600 → 旗在 600 帧位）
+	var am_ct: Array = am_c._chaptertime_frames("threshold:chaptertime>=600=toast(x);feedback:bullseye=toast(×12)")
+	if am_ct.size() != 1 or int(am_ct[0]) != 600:
+		fails += 1
+		print("EC_FAIL: AM3 chaptertime 提取失败（%s）" % str(am_ct))
+	THXKit.clips.erase("am_probe_cl") ## 零污染还原
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
