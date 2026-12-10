@@ -65,24 +65,25 @@ func _ready() -> void:
 		if not ed2._pages["danmaku"].visible or ed2._pages["chara"].visible:
 			fails += 1
 			print("EC_FAIL: F4 弹幕工作区切换失败")
-		## G【m131】角色工作区批：火图页+右坞四标签检查器+坞装载
-		ed2._on_ws_selected("chara")
+		## G【m131/m189】角色工作区批：右坞按子页切换（数据表单=角色弹幕/位置=运动+模特）
+		ed2._on_ws_selected("chara") ## 默认首子页=firemap（位置）→右坞=角色运动+模特配置
 		if ed2._pages["firemap"].get_child_count() == 0:
 			fails += 1
 			print("EC_FAIL: G1 火图页未建")
 		var rd: Node = ed2._shell_v2.right_dock()
-		var tabs_node: Node = null
-		for c in rd.get_children():
-			tabs_node = c.find_child("*", true, false) if tabs_node == null else tabs_node
+		if ed2._motion_panel == null:
+			fails += 1
+			print("EC_FAIL: G2 位置右坞角色运动面板未挂")
+		if ed2._clip_dock_tabs == null and ed2._ws_dock_cache.has("chara:firemap"):
+			pass ## pos 坞无 TabContainer（运动面板直排）——合法
+		## 数据表单子页右坞=仅角色弹幕节（无 TabContainer——元数据/表现/性格归中央页）
+		ed2._ws_pick("chara")
 		var ins_tabs: TabContainer = null
-		for c0 in rd.get_children():
+		for c0 in ed2._shell_v2.right_dock().get_children():
 			ins_tabs = c0.find_children("", "TabContainer", true, false)[0] if c0.find_children("", "TabContainer", true, false).size() > 0 else ins_tabs
-		if ins_tabs == null:
+		if ins_tabs != null:
 			fails += 1
-			print("EC_FAIL: G2 角色检查器四标签未挂右坞")
-		elif ins_tabs.get_tab_count() != 5: ## 【m188】+角色运动=五标签（运动数据填写区迁右坞·作者令）
-			fails += 1
-			print("EC_FAIL: G3 检查器标签数=%d 应 5" % ins_tabs.get_tab_count())
+			print("EC_FAIL: G3 数据表单右坞应无标签堆（仅角色弹幕节——TabContainer 残留）")
 		if ed2._chara_current == "":
 			fails += 1
 			print("EC_FAIL: G4 默认角色未选")
@@ -118,9 +119,9 @@ func _ready() -> void:
 		for c3 in ed2._shell_v2.right_dock().get_children():
 			if c3 is TabContainer:
 				trig_tabs = c3
-		if trig_tabs == null or trig_tabs.get_tab_count() != 4: ## 【m184 合并】+章节属性=四标签
+		if trig_tabs == null or trig_tabs.get_tab_count() != 5: ## 【m189】+角色属性=五标签（作者令·片段/角色属性直改右坞）
 			fails += 1
-			print("EC_FAIL: I2 右坞四标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
+			print("EC_FAIL: I2 右坞五标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
 		ed2._on_ws_selected("chara")
 		## J【m138】左坞素材库坍缩诊断（作者 1130 实测"一下子没了"——真实
 		## 窗口尺寸下断言；headless 默认小窗会把 VSplit 钳到最小=数字失真）
