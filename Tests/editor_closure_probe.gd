@@ -1177,6 +1177,37 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AQ8 box 碰撞失败（in=%s out=%s circ=%s）" % [str(aq_in), str(aq_out), str(aq_circ)])
 	ed2.queue_free()
+	## AR【m183 D-04 贴图消费面】多图集解析+动画帧计算纯函数
+	print("AR_STEP1")
+	var aq_ct: Dictionary = CharaTex.get_sheet("youshio") ## 真实图集（textures/chars/Youshio.PNG）
+	if aq_ct.is_empty():
+		fails += 1
+		print("EC_FAIL: AR1 get_sheet 真实图集未命中（youshio）")
+	## AR2 anim_frame 默认循环（空 ov=8fps 相位错开）
+	var aq_f0: int = CharaTex.anim_frame({}, 4, 100, 7)
+	if aq_f0 < 0 or aq_f0 >= 4:
+		fails += 1
+		print("EC_FAIL: AR2 默认循环越界（%d）" % aq_f0)
+	## AR3 play：frame0=1 fps=60 → 60 帧后=1+60=61→clamp 末帧 3
+	var aq_play: int = CharaTex.anim_frame({"type": "play", "frame0": 1, "fps": 60.0, "start_frame": 0}, 4, 60, 7)
+	if aq_play != 3:
+		fails += 1
+		print("EC_FAIL: AR3 play 末帧定格失败（%d 期望 3）" % aq_play)
+	## AR4 loop：wrapi 循环（frame0=1 fps=60 now=60 → 61%4=1）
+	var aq_loop: int = CharaTex.anim_frame({"type": "loop", "frame0": 1, "fps": 60.0, "start_frame": 0}, 4, 60, 7)
+	if aq_loop != 1:
+		fails += 1
+		print("EC_FAIL: AR4 loop 循环失败（%d 期望 1）" % aq_loop)
+	## AR5 lock：定格 lock_frame
+	var aq_lock: int = CharaTex.anim_frame({"type": "lock", "lock_frame": 2}, 4, 100, 7)
+	if aq_lock != 2:
+		fails += 1
+		print("EC_FAIL: AR5 lock 定格失败（%d 期望 2）" % aq_lock)
+	## AR6 rate：carry 帧位以新率续播（carry=3 fps=30 now=60 → 3+30=33%4=1）
+	var aq_rate: int = CharaTex.anim_frame({"type": "rate", "fps": 30.0, "start_frame": 0, "carry": 3}, 4, 60, 7)
+	if aq_rate != 1:
+		fails += 1
+		print("EC_FAIL: AR6 rate 续播失败（%d 期望 1）" % aq_rate)
 	if fails == 0:
 		print("EC_OK")
 	else:
