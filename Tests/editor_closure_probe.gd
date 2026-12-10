@@ -1366,6 +1366,50 @@ func _ready() -> void:
 			kept_au.append(c10)
 	GameGlobals.editor_clips = kept_au
 	au_c.free()
+	## AV【m191 点41/46】时间轴动画轨+运动目标上下文（tx/ty 朝自机运动）
+	print("AV_STEP1")
+	var av_tl: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var av_c = av_tl.new()
+	av_c.clip_lengths = {}
+	av_c._expanded["AVc"] = true ## 展开态先设（_rebuild_tracks 在 set_rows 时跑——AT3 同款顺序）
+	av_c.set_rows([{"id": "AV", "name": "AV章", "order": "1", "entrance_clips": "", "chars": "AVc:0:-1:1,1:stay",
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": "",
+		"char_anims": "AVc:loop@30:s1,0,8;AVc:play@120:s2,3,10"}])
+	av_c._draw()
+	var av_anim := false
+	for vr_a in av_c._vrows:
+		if str(vr_a.get("kind")) == "anim":
+			av_anim = true
+			break
+	if not av_anim or (av_c._anim_stamps as Array).size() < 2:
+		fails += 1
+		print("EC_FAIL: AV1 动画轨未出现/菱形缺失（anim行=%s stamps=%d）" % [str(av_anim), (av_c._anim_stamps as Array).size()])
+	av_c.free()
+	## AV2 动画关键帧拖动写回（格内 idx 定位——tick 改·参数保留）
+	ed2._ch_rows = [{"id": "AV2", "name": "AV2章", "order": "1", "entrance_clips": "", "chars": "", "chara_clips": "",
+		"background": "", "local_triggers": "", "globe_triggers": "", "moves": "",
+		"char_anims": "AVc:loop@30:s1,0,8;AVc:play@120:s2,3,10"}]
+	ed2._tl_on_anim_moved(0, 1, 120, 200)
+	var av_cell := str(ed2._ch_rows[0]["char_anims"])
+	if av_cell != "AVc:loop@30:s1,0,8;AVc:play@200:s2,3,10":
+		fails += 1
+		print("EC_FAIL: AV2 动画拖动写回不符（%s）" % av_cell)
+	## AV3 运动目标上下文 tx/ty（phy=tx/10·target=(100,0)→f=10 十步=+100）
+	var av_cf = (load(THXKit.kpath("res://addons/thx_gamekit/core/flow/chapter_flow.gd")) as GDScript).new()
+	av_cf.target_pos = Vector2(100, 0)
+	var av_mem := {"id": "AV3", "chars": "AVc:0:-1:0,0:stay", "moves": "AVc@0:phy(tx/10,0,1)"}
+	av_cf.start_rows([av_mem])
+	var av_cs: Dictionary = av_cf.get("chars_state")
+	av_cs["AV3|AVc|0"] = {"entered": true, "base": "AVc"} ## 出场门直登记（同 chapter_preview._sync_flow_to_anchor）
+	var av_driven: Array = []
+	av_cf.char_driven.connect(func(nm: String, pos: Vector2): av_driven.append(pos))
+	for av_t in range(1, 11): ## moves_tick=流式单步（每帧一步）——f=10 需逐帧积 1..10
+		av_cf.moves_tick(av_mem, av_t, "AV3")
+	var av_pos: Vector2 = av_driven[av_driven.size() - 1] if not av_driven.is_empty() else Vector2(-1, -1)
+	if absf(av_pos.x - 100.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AV3 运动目标上下文失效（pos=%s 期望 (100,0)——tx 未接入 phy）" % str(av_pos))
+	av_cf.free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
