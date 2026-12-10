@@ -988,6 +988,54 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AM3 chaptertime 提取失败（%s）" % str(am_ct))
 	THXKit.clips.erase("am_probe_cl") ## 零污染还原
+	## AN【m179 B5 二期】E-01/K-12 章序化+T-11 锚点拖写
+	## AN1 ChapterData.order_rows 纯函数（order 乱序行 → 升序·注册序次键——三面同序根基）
+	print("AN_STEP1")
+	var an_rows: Array = [
+		{"id": "c3", "order": "3"},
+		{"id": "c1", "order": "1"},
+		{"id": "c1b", "order": "1"},
+		{"id": "c2", "order": "2"},
+	]
+	var an_sorted: Array = ChapterData.order_rows(an_rows)
+	var an_ids: PackedStringArray = []
+	for r in an_sorted:
+		an_ids.append(str(r["id"]))
+	if ",".join(an_ids) != "c1,c1b,c2,c3":
+		fails += 1
+		print("EC_FAIL: AN1 章序排序失败（%s——期望 c1,c1b,c2,c3）" % ",".join(an_ids))
+	## AN2 编辑器加载出口同语义（真 csv：行数一致+order 非降序）
+	print("AN_STEP2")
+	var an_ed: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
+	var an_tmp = an_ed.new()
+	var an_load: Array = an_tmp._ch_rows_ordered_load()
+	an_tmp.free()
+	var an_mono := true
+	for i in range(1, an_load.size()):
+		if ChapterData.order_of(an_load[i]) < ChapterData.order_of(an_load[i - 1]):
+			an_mono = false
+			break
+	if an_load.size() != ChapterData.csv_rows().size() or not an_mono:
+		fails += 1
+		print("EC_FAIL: AN2 章序加载失败（n=%d/%d mono=%s）" % [an_load.size(), ChapterData.csv_rows().size(), str(an_mono)])
+	## AN3 T-11 拖楔形旗=写锚点（_head_drag 注入 motion——此前只动播放头）
+	print("AN_STEP3")
+	var an_c = am_tl.new()
+	an_c.set_anchor_frame(0)
+	an_c.set_playhead(0)
+	an_c._head_drag = true
+	var an_mm := InputEventMouseMotion.new()
+	an_mm.position = Vector2(an_c._fx(300), 20.0)
+	an_c._gui_input(an_mm)
+	an_c._head_drag = false
+	if int(an_c.anchor_frame) != 300:
+		fails += 1
+		print("EC_FAIL: AN3 T-11 拖旗未写锚点（anchor=%d 期望 300）" % int(an_c.anchor_frame))
+	if not an_c.playing and int(an_c.playhead_frame) != 300:
+		fails += 1
+		print("EC_FAIL: AN3b 非播放态播放头未跟锚（playhead=%d）" % int(an_c.playhead_frame))
+	an_c.free()
+	print("AN_STEP4")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
