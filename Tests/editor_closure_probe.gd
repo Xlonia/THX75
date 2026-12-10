@@ -1036,6 +1036,45 @@ func _ready() -> void:
 		print("EC_FAIL: AN3b 非播放态播放头未跟锚（playhead=%d）" % int(an_c.playhead_frame))
 	an_c.free()
 	print("AN_STEP4")
+	## AO【m180 B6】K-07 loop 重进帧归零+K-11 bg@0 第二目换装+M-09 begin 单轴
+	print("AO_STEP1")
+	var ao_cf: ChapterFlow = ChapterFlow.new()
+	add_child(ao_cf)
+	var ao_row := {"id": "ao", "name": "loop章", "order": "1", "loop": "loop",
+		"entrance_clips": "", "chars": "boss:30:-1:100,100:stay", "chara_clips": "", "background": "bga@0;bgb@0",
+		"local_triggers": "", "globe_triggers": "", "moves": ""}
+	ao_cf.start_rows([ao_row])
+	var ao_entered: Array = [] ## 【坑档】GDScript lambda 捕获标量按值——计数器必须容器
+	ao_cf.char_entered.connect(func(_n: String, _p: Vector2): ao_entered.append(_n))
+	var ao_bgs: Array = []
+	ao_cf.background_changed.connect(func(nm: String): ao_bgs.append(nm))
+	for f in 2000:
+		ao_cf.tick()
+		if f == 610 or f == 1220:
+			var ao_r0: Array = ao_cf.get("run")
+			if not ao_r0.is_empty():
+				print("AO_DIAG f=%d loops=%s start_f=%s until=%s" % [f, str((ao_r0[0] as Dictionary).get("_loops")), str((ao_r0[0] as Dictionary).get("_start_frame")), str((ao_r0[0] as Dictionary).get("_until_frame"))])
+	if ao_entered.size() < 2:
+		fails += 1
+		print("EC_FAIL: AO1 K-07 loop 重进角色未重入场（entered=%d——_start_frame 未归零）" % ao_entered.size())
+	if not ao_bgs.has("bgb"):
+		fails += 1
+		print("EC_FAIL: AO2 K-11 bg@0 第二目未换装（%s）" % str(ao_bgs))
+	ao_cf.queue_free()
+	## AO3 M-09 begin 单轴（begin_x=50 only——x 重锚·y 继承锚点 100）
+	print("AO_STEP3")
+	var ao_mp: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
+	var ao_p = ao_mp.new()
+	var ao_md = (load(THXKit.kpath("res://addons/thx_gamekit/core/flow/motion_data.gd")) as GDScript).new()
+	ao_md.name = "ao_m"
+	ao_md.begin_x = "50"
+	ao_p._ws["ao_m"] = ao_md
+	ao_p.entries = [{"name": "ao_m", "tick": 0}]
+	var ao_kfs: Array = ao_p.integrate_track(Vector2(100, 100))
+	ao_p.free()
+	if ao_kfs.is_empty() or absf((ao_kfs[0]["pos"] as Vector2).x - 50.0) > 0.01 or absf((ao_kfs[0]["pos"] as Vector2).y - 100.0) > 0.01:
+		fails += 1
+		print("EC_FAIL: AO3 M-09 单轴重锚失败（%s）" % str(ao_kfs))
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
