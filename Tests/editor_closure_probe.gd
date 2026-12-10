@@ -1410,6 +1410,37 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AV3 运动目标上下文失效（pos=%s 期望 (100,0)——tx 未接入 phy）" % str(av_pos))
 	av_cf.free()
+	## AV4【m192 预览断链根修】工作集事件三级解析（**只进工作集·不进 mod/official 池**——
+	## 此前预览 resolver 二级池查不到=作者新建事件片段快照静默 0 弹=剪辑预览"一直不行"）
+	var aw_c = au_cls.new()
+	var aw_ev := DanmakuEventData.new()
+	aw_ev.event_name = "AW_ws_ev"
+	aw_ev.speed = "3"
+	THXKit.editor_events.append(aw_ev) ## 原生工作集池（不经 ed2 实例约定——AF 节曾整体替换 events 破坏同实例）
+	if aw_c._resolve_event("AW_ws_ev") == null:
+		fails += 1
+		print("EC_FAIL: AV4a 工作集事件解析仍断（三级链未生效）")
+	var aw_cd := ClipData.new()
+	aw_cd.clip_name = "AW_cl"
+	aw_cd.length_ticks = 20
+	aw_cd.end_tick = 20
+	aw_cd.ticks = {0: ["AW_ws_ev"]}
+	GameGlobals.editor_clips.append(aw_cd)
+	var aw_rows2 := [{"id": "AW", "name": "AW章", "order": "1", "entrance_clips": "AW_cl@0", "chars": "",
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}]
+	aw_c.set_state(aw_rows2, 6, {"AW_cl": 20})
+	if (aw_c._frame_bullets as Array).is_empty():
+		fails += 1
+		print("EC_FAIL: AV4b 工作集事件快照 0 弹（剪辑预览断链未修复）")
+	var ei := THXKit.editor_events.find(aw_ev)
+	if ei >= 0:
+		THXKit.editor_events.remove_at(ei)
+	var kept_ws_cl: Array = []
+	for c11 in GameGlobals.editor_clips:
+		if str(c11.clip_name) != "AW_cl":
+			kept_ws_cl.append(c11)
+	GameGlobals.editor_clips = kept_ws_cl
+	aw_c.free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
