@@ -1045,7 +1045,7 @@ func _ready() -> void:
 		"local_triggers": "", "globe_triggers": "", "moves": ""}
 	ao_cf.start_rows([ao_row])
 	var ao_entered: Array = [] ## 【坑档】GDScript lambda 捕获标量按值——计数器必须容器
-	ao_cf.char_entered.connect(func(_n: String, _p: Vector2): ao_entered.append(_n))
+	ao_cf.char_entered.connect(func(_n: String, _p: Vector2, _e: Dictionary): ao_entered.append(_n))
 	var ao_bgs: Array = []
 	ao_cf.background_changed.connect(func(nm: String): ao_bgs.append(nm))
 	for f in 2000:
@@ -1093,7 +1093,7 @@ func _ready() -> void:
 	var ap_exited: Array = []
 	var ap_clips: Array = []
 	var ap_anims: Array = []
-	ap_cf.char_entered.connect(func(n: String, _p: Vector2): ap_entered.append(n))
+	ap_cf.char_entered.connect(func(n: String, _p: Vector2, _e: Dictionary): ap_entered.append(n))
 	ap_cf.char_exited.connect(func(n: String): ap_exited.append(n))
 	ap_cf.char_clip_due.connect(func(n: String, c: String, _t: int, _l: int): ap_clips.append(n + ":" + c))
 	ap_cf.char_anim.connect(func(n: String, e: Dictionary): ap_anims.append(str(n) + ":" + str(e.get("type"))))
@@ -1113,6 +1113,69 @@ func _ready() -> void:
 		print("EC_FAIL: AP3 D-04 动画剪辑未发（%s）" % str(ap_anims))
 	ap_cf.queue_free()
 	THXKit.clips.erase("ap_probe_cl")
+	## AQ【m182 作者令】受击判定自定义形状/规格倍乘+初始 HP+统一覆盖门+hp_mul
+	print("AQ_STEP1")
+	var aq_ec: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/core/entity/entity_core.gd")
+	var aq_row := {"Name": "aq_probe", "Determine": 4, "Hit_Scale": "2", "HP0": "7,8,9"}
+	var aq_e = aq_ec.new()
+	aq_e.setup(aq_row, 1, 1) ## Kind.ENEMY=1
+	## AQ1 规格倍乘：Determine 4×Hit_Scale 2=8（缺省形状 circle）
+	if absf(float(aq_e.judge_radius()) - 8.0) > 0.01 or str(aq_e.hit_shape()) != "circle":
+		fails += 1
+		print("EC_FAIL: AQ1 判定倍乘失败（r=%s shape=%s 期望 8/circle）" % [str(aq_e.judge_radius()), str(aq_e.hit_shape())])
+	## AQ2 初始 HP=HP0 三部位
+	if str(aq_e.hp) != "[7, 8, 9]":
+		fails += 1
+		print("EC_FAIL: AQ2 HP0 失败（hp=%s 期望 [7, 8, 9]）" % str(aq_e.hp))
+	## AQ3 HP0 单值=三部位同值
+	var aq_e2 = aq_ec.new()
+	aq_e2.setup({"Name": "aq_probe2", "HP0": "5"}, 1, 1)
+	if str(aq_e2.hp) != "[5, 5, 5]":
+		fails += 1
+		print("EC_FAIL: AQ3 HP0 单值失败（hp=%s）" % str(aq_e2.hp))
+	## AQ4 统一门覆盖（unify_hit/unify_hp——作者"消望插件允许统一"）
+	THXKit.scenario_cfg["unify_hit"] = "box:6"
+	THXKit.scenario_cfg["unify_hp"] = "1,2,3"
+	if absf(float(aq_e.judge_radius()) - 6.0) > 0.01 or str(aq_e.hit_shape()) != "box":
+		fails += 1
+		print("EC_FAIL: AQ4 统一判定门失败（r=%s shape=%s 期望 6/box）" % [str(aq_e.judge_radius()), str(aq_e.hit_shape())])
+	## 门=setup 时消费（新建出场才生效——aq_e4 验证）
+	var aq_e4 = aq_ec.new()
+	aq_e4.setup({"Name": "aq4", "HP0": "7,8,9"}, 1, 1) ## 统一门开着→HP0 被覆盖
+	if str(aq_e4.hp) != "[1, 2, 3]":
+		fails += 1
+		print("EC_FAIL: AQ4b 统一血量门失败（hp=%s）" % str(aq_e4.hp))
+	## AQ5 清门恢复=各角色自定义（表现不变——作者口径）
+	THXKit.scenario_cfg["unify_hit"] = ""
+	THXKit.scenario_cfg["unify_hp"] = ""
+	if str(aq_e.hp) != "[7, 8, 9]" or absf(float(aq_e.judge_radius()) - 8.0) > 0.01:
+		fails += 1
+		print("EC_FAIL: AQ5 清门未恢复（hp=%s r=%s）" % [str(aq_e.hp), str(aq_e.judge_radius())])
+	## AQ6 kind 默认兜底（HP0 空=默认平衡值不变）
+	var aq_e3 = aq_ec.new()
+	aq_e3.setup({"Name": "aq_probe3"}, 1, 1)
+	if str(aq_e3.hp) != "[3, 5, 3]":
+		fails += 1
+		print("EC_FAIL: AQ6 kind 默认失败（hp=%s 期望 [3, 5, 3]）" % str(aq_e3.hp))
+	## AQ7 hp_mul 第 8 位解析
+	var aq_ce := ChapterData.parse_char_entries("b:0:-1:1,1:stay:::2.5")
+	if aq_ce.is_empty() or absf(float(aq_ce[0]["hp_mul"]) - 2.5) > 0.01:
+		fails += 1
+		print("EC_FAIL: AQ7 hp_mul 解析失败（%s）" % str(aq_ce))
+	var aq_ce2 := ChapterData.parse_char_entries("b:0:-1:1,1:stay")
+	if aq_ce2.is_empty() or absf(float(aq_ce2[0]["hp_mul"]) - 1.0) > 0.01:
+		fails += 1
+		print("EC_FAIL: AQ7b hp_mul 缺省失败（%s）" % str(aq_ce2))
+	## AQ8 box 判定盒碰撞语义（AABB 膨胀——r=半边长+弹半径）
+	var aq_b: Bullet = Bullet.new()
+	aq_b.pos = Vector2(100, 100)
+	aq_b.draw_radius = 4.0
+	var aq_in: bool = aq_b.overlaps_shape(108.0, 108.0, 6.0, "box") ## 角点 dx=dy=8 ≤ 6+4=命中（圆判定不中——box 更宽）
+	var aq_out: bool = aq_b.overlaps_shape(112.0, 100.0, 6.0, "box") ## dx=12 > 10
+	var aq_circ: bool = aq_b.overlaps_circle(108.0, 108.0, 6.0) ## 同角点圆判定 dist≈11.3 > 10=不中
+	if not aq_in or aq_out or aq_circ:
+		fails += 1
+		print("EC_FAIL: AQ8 box 碰撞失败（in=%s out=%s circ=%s）" % [str(aq_in), str(aq_out), str(aq_circ)])
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")

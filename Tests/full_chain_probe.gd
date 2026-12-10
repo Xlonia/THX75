@@ -66,7 +66,7 @@ func _ready() -> void:
 	add_child(cf)
 	var entered: Array = []
 	var clips_due: Array = []
-	cf.char_entered.connect(func(nm: String, _p: Vector2): entered.append(nm))
+	cf.char_entered.connect(func(nm: String, _p: Vector2, _e: Dictionary): entered.append(nm))
 	cf.char_clip_due.connect(func(nm: String, cn: String, _t: int, _l: int): clips_due.append(nm + ":" + cn))
 	cf.start_rows(rows)
 	var have_clip := false
