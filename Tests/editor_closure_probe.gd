@@ -1441,6 +1441,24 @@ func _ready() -> void:
 			kept_ws_cl.append(c11)
 	GameGlobals.editor_clips = kept_ws_cl
 	aw_c.free()
+	## AV5【m193 编辑章锁定】画布此前不知道编辑对象——_chapter_at 全链自动选章=选错章
+	## →作者拖进编辑章的角色/运动/片段全不在重建里（圈静止/无轨迹/无弹幕）
+	var av5_rows := [
+		{"id": "AV5a", "name": "章A", "order": "1", "entrance_clips": "AV_cl@0", "chars": "", "chara_clips": "",
+			"background": "", "local_triggers": "", "globe_triggers": "", "moves": ""},
+		{"id": "AV5b", "name": "章B", "order": "2", "entrance_clips": "", "chars": "AVc:0:-1:0,0:stay", "chara_clips": "",
+			"background": "", "local_triggers": "", "globe_triggers": "", "moves": "AVc@0:phy(2,0,1)"},
+	]
+	var av5 = au_cls.new()
+	av5.set_state(av5_rows, 10, {"AV_cl": 30}, 1) ## 锁定编辑章 B→角色取章 B+phy 移动（f=10→x=20）
+	if av5._frame_chars.size() != 1 or absf((av5._frame_chars[0]["pos"] as Vector2).x - 20.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AV5a 锁定编辑章未生效（%s 期望章 B 角色 x=20）" % str(av5._frame_chars))
+	av5.set_state(av5_rows, 10, {"AV_cl": 30}, -1) ## 全链自动→章 A（片段@0 覆盖）→章 A 无角色=无圈
+	if not av5._frame_chars.is_empty():
+		fails += 1
+		print("EC_FAIL: AV5b 全链自动选章异常（%s——章 A 无角色不应出圈）" % str(av5._frame_chars))
+	av5.free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
