@@ -1075,6 +1075,44 @@ func _ready() -> void:
 	if ao_kfs.is_empty() or absf((ao_kfs[0]["pos"] as Vector2).x - 50.0) > 0.01 or absf((ao_kfs[0]["pos"] as Vector2).y - 100.0) > 0.01:
 		fails += 1
 		print("EC_FAIL: AO3 M-09 单轴重锚失败（%s）" % str(ao_kfs))
+	## AP【m181 B6 余项】D-05 timeout/looping+D-04 动画剪辑数据面
+	print("AP_STEP1")
+	var ap_cl := ClipData.new()
+	ap_cl.clip_name = "ap_probe_cl"
+	ap_cl.end_tick = 30
+	ap_cl.ticks = {0: ["demo_aimed"]}
+	THXKit.clips["ap_probe_cl"] = ap_cl
+	var ap_cf: ChapterFlow = ChapterFlow.new()
+	add_child(ap_cf)
+	## boss=timeout 60 帧离场断言；boss2=looping 循环断言（timeout 空= ":" 占位·looping=1）
+	var ap_row := {"id": "ap", "name": "D05章", "order": "1", "loop": "flow",
+		"entrance_clips": "", "chars": "boss:0:-1:100,100:stay:60;boss2:0:-1:100,100:stay:-:1", "chara_clips": "boss2:ap_probe_cl@10",
+		"char_anims": "boss:loop@20:sheet_a,0,8", "local_triggers": "", "globe_triggers": "", "moves": ""}
+	ap_cf.start_rows([ap_row])
+	var ap_entered: Array = []
+	var ap_exited: Array = []
+	var ap_clips: Array = []
+	var ap_anims: Array = []
+	ap_cf.char_entered.connect(func(n: String, _p: Vector2): ap_entered.append(n))
+	ap_cf.char_exited.connect(func(n: String): ap_exited.append(n))
+	ap_cf.char_clip_due.connect(func(n: String, c: String, _t: int, _l: int): ap_clips.append(n + ":" + c))
+	ap_cf.char_anim.connect(func(n: String, e: Dictionary): ap_anims.append(str(n) + ":" + str(e.get("type"))))
+	for f in 700:
+		ap_cf.tick()
+	## AP1 timeout：出场 60 帧后强制离场（exit=-1 也可超时）
+	if ap_entered.size() < 1 or ap_exited.size() < 1:
+		fails += 1
+		print("EC_FAIL: AP1 D-05 timeout 离场失败（in=%s out=%s）" % [str(ap_entered), str(ap_exited)])
+	## AP2 looping：片段循环重发（自然长 30tick×6=180 帧——700 帧内应 ≥2 发）
+	if ap_clips.size() < 2:
+		fails += 1
+		print("EC_FAIL: AP2 D-05 looping 重发失败（clips=%s）" % str(ap_clips))
+	## AP3 D-04：char_anim 上升沿发（loop 类型）
+	if not ap_anims.has("boss:loop"):
+		fails += 1
+		print("EC_FAIL: AP3 D-04 动画剪辑未发（%s）" % str(ap_anims))
+	ap_cf.queue_free()
+	THXKit.clips.erase("ap_probe_cl")
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
