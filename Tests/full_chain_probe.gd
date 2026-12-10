@@ -125,13 +125,11 @@ func _ready() -> void:
 		var mv_cell2: String = String(ed2._ch_rows[ri1].get("moves", ""))
 		_ck(mv_cell2.count("MarisaA@0:") == 1, "8d 重落地未幂等（%s）" % mv_cell2)
 		## M-06：不在 characters.csv 的角色写轨=响亮失败返回 false（不炸）
+		## 【m190 专项·分离定稿】轨=纯工作集：切角色即清（旧体系数据不回显）
 		mp.chara_name = "ProbeGhost"
 		mp.entries = [{"name": "ws_probe_motion", "tick": 0}]
-		## 【m185】保存=资源库轨资产（不再依赖 characters.csv 在册——杂兵同样可存）
-		_ck(mp._save_track() == true, "8e m185 杂兵轨资产保存应成功")
-		var fc_mt := DirAccess.open(ContentFS.content_root().path_join("gameAssetBase/chara/motion_track"))
-		if fc_mt != null and fc_mt.file_exists("ProbeGhost.thx"):
-			fc_mt.remove("ProbeGhost.thx") ## 探针零污染还原
+		mp.set_chara("ProbeGhost")
+		_ck(mp.entries.is_empty(), "8e m190 切角色应清工作集轨（分离定稿）")
 
 	print("FC_FAIL: 共 %d" % _fails) if _fails > 0 else print("FC_OK")
 	ed2.queue_free()

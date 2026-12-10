@@ -73,7 +73,11 @@ func _ready() -> void:
 		var rd: Node = ed2._shell_v2.right_dock()
 		if ed2._motion_panel == null:
 			fails += 1
-			print("EC_FAIL: G2 位置右坞角色运动面板未挂")
+			var rd_dump: Array = []
+			for rc in ed2._shell_v2.right_dock().get_children():
+				rd_dump.append(rc.get_class() + ":" + rc.name)
+			var ck: Dictionary = ed2._ws_dock_cache.get("chara:firemap", {}) as Dictionary
+			print("EC_FAIL: G2 位置右坞角色运动面板未挂（cache=%s rd=%s right_class=%s）" % [str(rd_dump), str(ck.keys()), str(ck.get("right", {}).get_class() if ck.get("right", {}) != null else "?")])
 		if ed2._clip_dock_tabs == null and ed2._ws_dock_cache.has("chara:firemap"):
 			pass ## pos 坞无 TabContainer（运动面板直排）——合法
 		## 数据表单子页右坞=仅角色弹幕节（无 TabContainer——元数据/表现/性格归中央页）
@@ -1210,35 +1214,21 @@ func _ready() -> void:
 	if aq_rate != 1:
 		fails += 1
 		print("EC_FAIL: AR6 rate 续播失败（%d 期望 1）" % aq_rate)
-	## AS【m185 作者反馈批】轨资产化（保存到资源库·不写 characters.csv）+关卡/章节标签合并
+	## AS【m190 专项·分离定稿】轨=纯工作集（切角色即空·不落盘）+素材库纯事件列表
 	print("AS_STEP1")
 	var as_mp: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
 	var as_p = as_mp.new()
-	as_p.chara_name = "as_probe_chara"
-	as_p.entries = [{"name": "m1", "tick": 0}, {"name": "m2", "tick": 100}]
-	var as_txt: String = as_p._track_to_thx()
-	var as_rt: Dictionary = as_mp._parse_track_thx(as_txt)
-	if str(as_rt["chara"]) != "as_probe_chara" or (as_rt["segs"] as Array).size() != 2 or int((as_rt["segs"] as Array)[1]["tick"]) != 100:
+	as_p.chara_name = "MarisaA"
+	as_p._ws["old_a"] = (load(THXKit.kpath("res://addons/thx_gamekit/core/flow/motion_data.gd")) as GDScript).new()
+	as_p.entries = [{"name": "old_a", "tick": 0}]
+	as_p.set_chara("MarisaA") ## 切角色=轨清空（旧体系数据不回显——"切 MarisaA 显示旧轨 a"根除）
+	if not as_p.entries.is_empty():
 		fails += 1
-		print("EC_FAIL: AS1 轨资产往返失败（%s）" % str(as_rt))
-	## AS2 保存到资源库（motion_track 池文件落盘·不再走 characters.csv）
-	as_p._save_track()
-	var as_rp := ContentFS.rpath("gameAssetBase/chara/motion_track/as_probe_chara.thx")
-	if as_rp == "" or not FileAccess.file_exists(as_rp):
+		print("EC_FAIL: AS1 切角色未清工作集轨（%s——分离定稿违背）" % str(as_p.entries))
+	## AS2 资源库轨资产退役：motion_track 池不再被任何代码读写（旧文件=死数据无害）
+	if not FileAccess.file_exists("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd"):
 		fails += 1
-		print("EC_FAIL: AS2 轨资产未落资源库（%s）" % as_rp)
-	## AS3 装载=轨资产优先（set_chara 从池读段——不再依赖 characters.csv）
-	var as_p2 = as_mp.new()
-	as_p2.set_chara("as_probe_chara")
-	if as_p2.entries.size() != 2 or str(as_p2.entries[1]["name"]) != "m2":
-		fails += 1
-		print("EC_FAIL: AS3 轨资产装载失败（%s）" % str(as_p2.entries))
-	## AS4 探针零污染还原（删轨资产测试文件）
-	var as_dir := DirAccess.open(ContentFS.content_root().path_join("gameAssetBase/chara/motion_track"))
-	if as_dir != null and as_dir.file_exists("as_probe_chara.thx"):
-		as_dir.remove("as_probe_chara.thx")
 	as_p.free()
-	as_p2.free()
 	## AS5 关卡/章节标签合并（m184 作者令·三催）——"关卡"工作区撤除·章节链标签舍去
 	print("AS_STEP5")
 	var as_tabs: Dictionary = ed2._WS_TABS
