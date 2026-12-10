@@ -80,9 +80,9 @@ func _ready() -> void:
 		if ins_tabs == null:
 			fails += 1
 			print("EC_FAIL: G2 角色检查器四标签未挂右坞")
-		elif ins_tabs.get_tab_count() != 4:
+		elif ins_tabs.get_tab_count() != 5: ## 【m188】+角色运动=五标签（运动数据填写区迁右坞·作者令）
 			fails += 1
-			print("EC_FAIL: G3 检查器标签数=%d 应 4" % ins_tabs.get_tab_count())
+			print("EC_FAIL: G3 检查器标签数=%d 应 5" % ins_tabs.get_tab_count())
 		if ed2._chara_current == "":
 			fails += 1
 			print("EC_FAIL: G4 默认角色未选")
