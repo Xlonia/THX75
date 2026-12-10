@@ -2,7 +2,8 @@ extends Node
 ## full_chain_probe —— 全链路自动化探针（m177 作者令：模拟用户点按钮完成完整玩法链）
 ## 链：新建章节（两入口）→角色拖入（同名实例化 ABCA）→片段挂载→删实例随删片段
 ## →编辑器工作集状态断言→ChapterFlow 实际运行（出场/搭载/入场到点发射计数）
-## →预览调度对照。全部走按钮所连的同一处理函数（非旁路造数据）。
+## →预览调度对照→⑧运动轨⤓落地本章 moves（积分/工作集/M-06——m178 B4b）。
+## 全部走按钮所连的同一处理函数（非旁路造数据）。
 
 var _fails := 0
 
@@ -94,6 +95,39 @@ func _ready() -> void:
 	_ck(cp._sched.size() >= 1, "7 预览调度为空（sched=%d ch=%s 入口=%s rows=%d）" % [cp._sched.size(), str(cp._active_ch_id), String(rows[0].get("entrance_clips", "")) + "|" + String(rows[0].get("chara_clips", "")), cp.rows.size()])
 	if cp.flow != null:
 		cp.queue_free()
+
+	## ⑧【m178 B4b】运动轨⤓落地本章 moves（D-06"两张皮"根治）——积分+工作集+M-06
+	var mp = ed2._motion_panel
+	_ck(mp != null, "8 位置页运动面板未挂")
+	if mp != null:
+		## 内存工作集优先（口径45）：无文件的运动入 _ws 即可编辑/积分/预览
+		var md_cls8: GDScript = load(THXKit.kpath("res://addons/thx_gamekit/core/flow/motion_data.gd"))
+		var md8 = md_cls8.new()
+		md8.name = "ws_probe_motion"
+		md8.x = "1" ## 1 px/帧（恒速——积分关键帧链应逐位复现）
+		mp._ws["ws_probe_motion"] = md8
+		_ck(mp._load_motion("ws_probe_motion") != null, "8a0 工作集未优先（无文件运动不可读）")
+		mp.chara_name = "MarisaA"
+		mp.entries = [{"name": "ws_probe_motion", "tick": 0}, {"name": "ws_probe_motion", "tick": 100}]
+		var kfs: Array = mp.integrate_track(Vector2(100, 100))
+		_ck(kfs.size() == 3, "8a 积分关键帧数=%d（期望 3：段界+段界+尾）" % kfs.size())
+		var endp: Vector2 = kfs[kfs.size() - 1]["pos"] if kfs.size() > 0 else Vector2.ZERO
+		_ck(absf(endp.x - 500.0) < 0.01 and absf(endp.y - 100.0) < 0.01, "8b 速度未积分（尾=(%.1f,%.1f) 期望 (500,100)——1px/帧×(100+300)）" % [endp.x, endp.y])
+		## ⤓落地（按钮所连 _motion_land_to_chapter——_trig_sel=右坞共用选章）
+		## 出场锚点=本章 chars 该角色（base）出场位——先定为已知 (100,100)
+		ed2._ch_rows[ri1]["chars"] = "MarisaA#2:0:-1:100,100:stay"
+		ed2._trig_sel = ri1
+		ed2._motion_land_to_chapter()
+		var mv_cell: String = String(ed2._ch_rows[ri1].get("moves", ""))
+		_ck("MarisaA@0:100.0,100.0" in mv_cell and "MarisaA@400:500.0,100.0" in mv_cell, "8c moves 落地缺失（%s）" % mv_cell)
+		## 重落地幂等：本角色旧键替换不翻倍
+		ed2._motion_land_to_chapter()
+		var mv_cell2: String = String(ed2._ch_rows[ri1].get("moves", ""))
+		_ck(mv_cell2.count("MarisaA@0:") == 1, "8d 重落地未幂等（%s）" % mv_cell2)
+		## M-06：不在 characters.csv 的角色写轨=响亮失败返回 false（不炸）
+		mp.chara_name = "ProbeGhost"
+		mp.entries = [{"name": "ws_probe_motion", "tick": 0}]
+		_ck(mp._save_track() == false, "8e M-06 未在 csv 角色应返回 false")
 
 	print("FC_FAIL: 共 %d" % _fails) if _fails > 0 else print("FC_OK")
 	ed2.queue_free()
