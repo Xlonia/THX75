@@ -1251,6 +1251,44 @@ func _ready() -> void:
 	if not (as_names.has("clipview") and as_names.has("chapter") and as_names.has("clip")):
 		fails += 1
 		print("EC_FAIL: AS5 关卡剪辑工作区标签缺（%s——期望 clipview+chapter+clip）" % ",".join(as_names))
+	## AT【m186 作者反馈三批】素材库键修复+运动表达式同源+cclip 帧语义
+	print("AT_STEP1")
+	ed2._asset_cat("角色运动")
+	if ed2._assets.item_count < 1:
+		fails += 1
+		print("EC_FAIL: AT1 素材库角色运动分类仍空（%d——match 键修复未生效）" % ed2._assets.item_count)
+	## AT2 运动表达式与弹幕同引擎（DanmakuExpr——x="t" 积分=Σf=44850）
+	var at_mp: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
+	var at_p = at_mp.new()
+	var at_md = (load(THXKit.kpath("res://addons/thx_gamekit/core/flow/motion_data.gd")) as GDScript).new()
+	at_md.name = "at_expr_m"
+	at_md.x = "t" ## 弹幕同款表达式（非数值）
+	at_p._ws["at_expr_m"] = at_md
+	at_p.entries = [{"name": "at_expr_m", "tick": 0}]
+	var at_kfs: Array = at_p.integrate_track(Vector2.ZERO)
+	var at_end: Vector2 = at_kfs[at_kfs.size() - 1]["pos"] if at_kfs.size() > 0 else Vector2.ZERO
+	## 段长=300 帧（单段尾=TICK+300）：Σ(0..299)=44850
+	if absf(at_end.x - 44850.0) > 1.0:
+		fails += 1
+		print("EC_FAIL: AT2 运动表达式积分不符（x=%.1f 期望 44850——DanmakuExpr 同引擎）" % at_end.x)
+	at_p.free()
+	## AT3 cclip 绘制帧语义（错位根治回归：tick=600 帧处块=600*px 偏移——不再×6）
+	var at_tl: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/timeline_canvas.gd")
+	var at_c = at_tl.new()
+	at_c.clip_lengths = {"at_cl": 30}
+	at_c._expanded["boss"] = true ## 片段子轨=展开态（折叠行不画 cclip）
+	at_c.set_rows([{"id": "at", "name": "AT章", "order": "1", "entrance_clips": "", "chars": "boss:0:-1:1,1:stay",
+		"chara_clips": "boss:at_cl@600", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}])
+	at_c._draw()
+	var at_dx: float = -1.0
+	for ccr in at_c._cc_rects:
+		if str(ccr["clip"]) == "at_cl":
+			at_dx = float((ccr["rect"] as Rect2).position.x) - float((at_c._row_offsets[0] as Dictionary)["x0"])
+	if at_dx < 0.0 or absf(at_dx - 600.0 * float(at_c.px_per_frame)) > 1.0:
+		fails += 1
+		print("EC_FAIL: AT3 cclip 绘制非帧语义（dx=%.1f 期望 %.1f——×6 残留=错位复发）" % [at_dx, 600.0 * float(at_c.px_per_frame)])
+	at_c.free()
+	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
 	else:
