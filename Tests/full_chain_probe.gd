@@ -127,7 +127,11 @@ func _ready() -> void:
 		## M-06：不在 characters.csv 的角色写轨=响亮失败返回 false（不炸）
 		mp.chara_name = "ProbeGhost"
 		mp.entries = [{"name": "ws_probe_motion", "tick": 0}]
-		_ck(mp._save_track() == false, "8e M-06 未在 csv 角色应返回 false")
+		## 【m185】保存=资源库轨资产（不再依赖 characters.csv 在册——杂兵同样可存）
+		_ck(mp._save_track() == true, "8e m185 杂兵轨资产保存应成功")
+		var fc_mt := DirAccess.open(ContentFS.content_root().path_join("gameAssetBase/chara/motion_track"))
+		if fc_mt != null and fc_mt.file_exists("ProbeGhost.thx"):
+			fc_mt.remove("ProbeGhost.thx") ## 探针零污染还原
 
 	print("FC_FAIL: 共 %d" % _fails) if _fails > 0 else print("FC_OK")
 	ed2.queue_free()

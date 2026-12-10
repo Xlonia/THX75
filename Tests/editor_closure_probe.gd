@@ -53,9 +53,9 @@ func _ready() -> void:
 		var n_ws := 0
 		for c in ed2._shell_v2._switchbar.get_children():
 			n_ws += 1
-		if n_ws != 6:
+		if n_ws != 5: ## 【m184 作者令】"关卡"工作区撤除（合并进关卡剪辑=5：角色/弹幕/关卡剪辑/逻辑/场地）
 			fails += 1
-			print("EC_FAIL: F2 切换条=%d 应 6" % n_ws)
+			print("EC_FAIL: F2 切换条=%d 应 5" % n_ws)
 		var n_center: int = ed2._shell_v2._center_body.get_child_count()
 		if n_center < 8:
 			fails += 1
@@ -118,9 +118,9 @@ func _ready() -> void:
 		for c3 in ed2._shell_v2.right_dock().get_children():
 			if c3 is TabContainer:
 				trig_tabs = c3
-		if trig_tabs == null or trig_tabs.get_tab_count() != 3:
+		if trig_tabs == null or trig_tabs.get_tab_count() != 4: ## 【m184 合并】+章节属性=四标签
 			fails += 1
-			print("EC_FAIL: I2 右坞三标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
+			print("EC_FAIL: I2 右坞四标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
 		ed2._on_ws_selected("chara")
 		## J【m138】左坞素材库坍缩诊断（作者 1130 实测"一下子没了"——真实
 		## 窗口尺寸下断言；headless 默认小窗会把 VSplit 钳到最小=数字失真）
@@ -304,6 +304,7 @@ func _ready() -> void:
 			print("EC_FAIL: S2 块链行数不同源（%d vs %d）" % [ed2._chain_cv.rows.size(), ed2._ch_rows.size()])
 		ed2._on_ws_selected("chapter")
 		await get_tree().process_frame
+		ed2._tl_sync_rows() ## 【m184 合并】播种后走真实链路全表面同步（建章=用户实际路径）
 		if ed2._ci2_grid == null:
 			fails += 1
 			print("EC_FAIL: S3 专用控件检查器未建")
@@ -1208,6 +1209,48 @@ func _ready() -> void:
 	if aq_rate != 1:
 		fails += 1
 		print("EC_FAIL: AR6 rate 续播失败（%d 期望 1）" % aq_rate)
+	## AS【m185 作者反馈批】轨资产化（保存到资源库·不写 characters.csv）+关卡/章节标签合并
+	print("AS_STEP1")
+	var as_mp: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/motion_panel.gd")
+	var as_p = as_mp.new()
+	as_p.chara_name = "as_probe_chara"
+	as_p.entries = [{"name": "m1", "tick": 0}, {"name": "m2", "tick": 100}]
+	var as_txt: String = as_p._track_to_thx()
+	var as_rt: Dictionary = as_mp._parse_track_thx(as_txt)
+	if str(as_rt["chara"]) != "as_probe_chara" or (as_rt["segs"] as Array).size() != 2 or int((as_rt["segs"] as Array)[1]["tick"]) != 100:
+		fails += 1
+		print("EC_FAIL: AS1 轨资产往返失败（%s）" % str(as_rt))
+	## AS2 保存到资源库（motion_track 池文件落盘·不再走 characters.csv）
+	as_p._save_track()
+	var as_rp := ContentFS.rpath("gameAssetBase/chara/motion_track/as_probe_chara.thx")
+	if as_rp == "" or not FileAccess.file_exists(as_rp):
+		fails += 1
+		print("EC_FAIL: AS2 轨资产未落资源库（%s）" % as_rp)
+	## AS3 装载=轨资产优先（set_chara 从池读段——不再依赖 characters.csv）
+	var as_p2 = as_mp.new()
+	as_p2.set_chara("as_probe_chara")
+	if as_p2.entries.size() != 2 or str(as_p2.entries[1]["name"]) != "m2":
+		fails += 1
+		print("EC_FAIL: AS3 轨资产装载失败（%s）" % str(as_p2.entries))
+	## AS4 探针零污染还原（删轨资产测试文件）
+	var as_dir := DirAccess.open(ContentFS.content_root().path_join("gameAssetBase/chara/motion_track"))
+	if as_dir != null and as_dir.file_exists("as_probe_chara.thx"):
+		as_dir.remove("as_probe_chara.thx")
+	as_p.free()
+	as_p2.free()
+	## AS5 关卡/章节标签合并（m184 作者令·三催）——"关卡"工作区撤除·章节链标签舍去
+	print("AS_STEP5")
+	var as_tabs: Dictionary = ed2._WS_TABS
+	if as_tabs.has("chapter"):
+		fails += 1
+		print("EC_FAIL: AS5 '关卡'工作区未撤除")
+	var as_clip: Array = as_tabs.get("clip", [])
+	var as_names: PackedStringArray = []
+	for t in as_clip:
+		as_names.append(str(t[0]))
+	if not (as_names.has("clipview") and as_names.has("chapter") and as_names.has("clip")):
+		fails += 1
+		print("EC_FAIL: AS5 关卡剪辑工作区标签缺（%s——期望 clipview+chapter+clip）" % ",".join(as_names))
 	if fails == 0:
 		print("EC_OK")
 	else:
