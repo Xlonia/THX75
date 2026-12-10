@@ -1279,6 +1279,93 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AT3 cclip 绘制非帧语义（dx=%.1f 期望 %.1f——×6 残留=错位复发）" % [at_dx, 600.0 * float(at_c.px_per_frame)])
 	at_c.free()
+	## AU【m191】特定帧预览（A7 快照架构——锚点查表帧状态重建）+素材库工作区差异化
+	print("AU_STEP1")
+	var au_cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/ui_v2/clip_preview_canvas.gd")
+	var au_c = au_cls.new()
+	var au_rows := [{"id": "AU", "name": "AU章", "order": "1", "entrance_clips": "", "chars": "AUc:0:-1:100,200:stay",
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}]
+	au_c.set_state(au_rows, 10, {})
+	## AU1 帧重建角色（enter 门内→在场·pos=出场位）
+	if au_c._frame_chars.size() != 1 or (au_c._frame_chars[0]["pos"] as Vector2).distance_to(Vector2(100, 200)) > 0.5:
+		fails += 1
+		print("EC_FAIL: AU1 帧重建角色缺失/错位（%s）" % str(au_c._frame_chars))
+	## AU2 phy 步进积分（真实写入格式 phy(x,y,speed)=逗号——f=10 积 10 步=+20）
+	au_rows[0]["moves"] = "AUc@0:phy(2,0,1)"
+	au_c.set_state(au_rows, 10, {})
+	var au_p10: Vector2 = au_c._frame_chars[0]["pos"]
+	if absf(au_p10.x - 120.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AU2a phy 积分 f=10（x=%.1f 期望 120）" % au_p10.x)
+	au_c.set_state(au_rows, 11, {}) ## 连续 +1=增量一步（不重积）
+	var au_p11: Vector2 = au_c._frame_chars[0]["pos"]
+	if absf(au_p11.x - 122.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AU2b phy 增量 f=11（x=%.1f 期望 122）" % au_p11.x)
+	au_c.set_state(au_rows, 5, {}) ## 跳变=全量重积（出场位起步）
+	var au_p5: Vector2 = au_c._frame_chars[0]["pos"]
+	if absf(au_p5.x - 110.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AU2c phy 跳变重积 f=5（x=%.1f 期望 110）" % au_p5.x)
+	## AU3 kfs 二次贝塞尔（kf0@0 已生效=段起点 (200,200)→kf1@120 半程=(300,300)）
+	au_rows[0]["moves"] = "AUc@0:200,200;AUc@120:400,400"
+	au_c.set_state(au_rows, 60, {})
+	var au_b: Vector2 = au_c._frame_chars[0]["pos"]
+	if absf(au_b.x - 300.0) > 1.0 or absf(au_b.y - 300.0) > 1.0:
+		fails += 1
+		print("EC_FAIL: AU3 贝塞尔半程（%s 期望 300,300）" % str(au_b))
+	## AU4 弹幕快照重建（frames_map 查表放置）
+	var au_ev := DanmakuEventData.new()
+	au_ev.event_name = "AU_ev"
+	au_ev.speed = "3"
+	GameGlobals.mod_events["AU_ev"] = au_ev
+	var au_cd := ClipData.new()
+	au_cd.clip_name = "AU_cl"
+	au_cd.length_ticks = 30
+	au_cd.end_tick = 30
+	au_cd.ticks = {0: ["AU_ev"]}
+	GameGlobals.editor_clips.append(au_cd)
+	au_rows[0]["entrance_clips"] = "AU_cl@0"
+	au_rows[0]["moves"] = ""
+	au_c.set_state(au_rows, 5, {"AU_cl": 30})
+	var au_bn: int = (au_c._frame_bullets as Array).size()
+	if au_bn <= 0:
+		fails += 1
+		print("EC_FAIL: AU4a 快照重建无弹（%d——frames_map 查表失效）" % au_bn)
+	## AU5 全过期时间裁剪（f>=tick+expire→不生成不渲染）
+	var au_snap: Dictionary = au_cd.ensure_snap(Callable(au_c, "_resolve_event"), 7200)
+	var au_exp: int = int(au_snap.get("expire_frame", 0))
+	au_c.set_state(au_rows, au_exp + 1, {"AU_cl": 30})
+	if not (au_c._frame_bullets as Array).is_empty():
+		fails += 1
+		print("EC_FAIL: AU5 全过期未裁剪（%d 弹·expire=%d）" % [(au_c._frame_bullets as Array).size(), au_exp])
+	## AU6 素材库按工作区差异化（角色/弹幕/剪辑/逻辑四区映射·场地=左坞消去）
+	var au_cats: Dictionary = ed2._WS_ASSET_CATS
+	if not (au_cats.has("chara") and au_cats.has("danmaku") and au_cats.has("clip") and au_cats.has("logic")) or au_cats.has("field"):
+		fails += 1
+		print("EC_FAIL: AU6a 分类映射键不符（%s）" % str(au_cats.keys()))
+	ed2._apply_ws_assets("field")
+	if ed2._shell_v2.left_dock().visible:
+		fails += 1
+		print("EC_FAIL: AU6b 场地左坞未消去")
+	ed2._apply_ws_assets("chara")
+	if not ed2._shell_v2.left_dock().visible or ed2._asset_mode != "角色":
+		fails += 1
+		print("EC_FAIL: AU6c 角色区换装失败（mode=%s）" % ed2._asset_mode)
+	## AU7 新分类填充（角色贴图=textures/chars 扫描·逻辑=chapters_flow 列表不炸）
+	ed2._asset_cat("角色贴图")
+	var au_tex_n: int = ed2._assets.item_count
+	if au_tex_n < 1:
+		fails += 1
+		print("EC_FAIL: AU7a 角色贴图分类空（%d——textures/chars 扫描失效）" % au_tex_n)
+	ed2._asset_cat("逻辑")
+	GameGlobals.mod_events.erase("AU_ev")
+	var kept_au: Array = []
+	for c10 in GameGlobals.editor_clips:
+		if str(c10.clip_name) != "AU_cl":
+			kept_au.append(c10)
+	GameGlobals.editor_clips = kept_au
+	au_c.free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
