@@ -1459,6 +1459,51 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AV5b 全链自动选章异常（%s——章 A 无角色不应出圈）" % str(av5._frame_chars))
 	av5.free()
+	## AV6【m194 作者流程定稿】两态结构+空态语义+运动出场区间门
+	print("AV6_STEP1")
+	## AV6a 关卡态选章预览（作者复现路径：新建章→拖角色（无片段）→预览有圈不误导）
+	var av6_rows := [{"id": "AV6", "name": "AV6章", "order": "1", "entrance_clips": "", "chars": "AVc:0:-1:50,150:stay",
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}]
+	var av6 = au_cls.new()
+	av6.set_state(av6_rows, 5, {}, 0) ## 锁定该章（选中/进章/右双三态皆锁）
+	if av6._frame_chars.is_empty():
+		fails += 1
+		print("EC_FAIL: AV6a 无片段章角色未预览（空态语义未修——'暂无片段'误导）")
+	## AV6b 运动出场区间门（10 进 20 出——出场前/离场后不读运动·phy 自入场起积）
+	av6_rows[0]["chars"] = "AVc:10:20:50,150:stay"
+	av6_rows[0]["moves"] = "AVc@0:phy(2,0,1)"
+	av6.set_state(av6_rows, 15, {}, 0) ## 在场（10<=15<20）→自入场(10)起积 5 步=+10→x=60
+	var av6_p: Vector2 = av6._frame_chars[0]["pos"] if not av6._frame_chars.is_empty() else Vector2(-1, -1)
+	if absf(av6_p.x - 60.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AV6b 在场运动积分不符（x=%.1f 期望 60）" % av6_p.x)
+	av6_rows[0]["chars"] = "AVc:0:20:50,150:stay" ## 0 进 20 出
+	av6.set_state(av6_rows, 15, {}, 0)
+	av6_p = av6._frame_chars[0]["pos"] if not av6._frame_chars.is_empty() else Vector2(-1, -1)
+	if absf(av6_p.x - 80.0) > 0.5: ## 入场=0→全量 15 步=+30
+		fails += 1
+		print("EC_FAIL: AV6b2 入场 0 起积不符（x=%.1f 期望 80）" % av6_p.x)
+	av6_rows[0]["chars"] = "AVc:10:20:50,150:stay"
+	av6.set_state(av6_rows, 25, {}, 0) ## 离场（f>=20）→不出圈不读运动
+	if not av6._frame_chars.is_empty():
+		fails += 1
+		print("EC_FAIL: AV6c 离场后仍读运动（%s——作者令'已消失不能再读取角色运动'）" % str(av6._frame_chars))
+	## AV6d timeout 强制离场同门（exit=-1+timeout=8→f>=8 不在场）
+	av6_rows[0]["chars"] = "AVc:0:-1:50,150:stay:8"
+	av6.set_state(av6_rows, 10, {}, 0)
+	if not av6._frame_chars.is_empty():
+		fails += 1
+		print("EC_FAIL: AV6d timeout 离场门缺失（%s——D-05 超时后应不读运动）" % str(av6._frame_chars))
+	av6.free()
+	## AV6e 两态状态机（宿主模式切换→画布锁定跟随）
+	ed2._clip_set_mode("preview", 0)
+	if ed2._clip_mode != "preview":
+		fails += 1
+		print("EC_FAIL: AV6e 预览态切换失败（%s）" % ed2._clip_mode)
+	ed2._clip_set_mode("chain")
+	if ed2._clip_mode != "chain":
+		fails += 1
+		print("EC_FAIL: AV6f 返回关卡态失败（%s）" % ed2._clip_mode)
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
