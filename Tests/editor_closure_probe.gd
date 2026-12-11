@@ -1504,6 +1504,35 @@ func _ready() -> void:
 	if ed2._clip_mode != "chain":
 		fails += 1
 		print("EC_FAIL: AV6f 返回关卡态失败（%s）" % ed2._clip_mode)
+	## AV7【m195 预览显示专项】chara_clips 运动覆盖门+MultiMesh 舞台+性能红线
+	var av7_rows := [{"id": "AV7", "name": "AV7章", "order": "1", "entrance_clips": "", "chars": "AVc:0:-1:50,150:stay",
+		"chara_clips": "AVc:AW_cl@60", "background": "", "local_triggers": "", "globe_triggers": "",
+		"moves": "AVc@0:phy(2,0,1)"}]
+	var av7 = au_cls.new()
+	av7.set_state(av7_rows, 30, {"AW_cl": 20}, 0) ## f=30<首片段 60——片段门冻结（不显示角色）
+	if not av7._frame_chars.is_empty():
+		fails += 1
+		print("EC_FAIL: AV7a 首片段前运动未冻结（%s——'不越过角色片段左右侧'）" % str(av7._frame_chars))
+	av7.set_state(av7_rows, 90, {"AW_cl": 20}, 0) ## f=90∈[60,180) 片段区间→显示；运动自入场(0)起全量积 90 步=+180
+	var av7_p: Vector2 = av7._frame_chars[0]["pos"] if not av7._frame_chars.is_empty() else Vector2(-1, -1)
+	if absf(av7_p.x - 230.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AV7b 片段区间内运动不符（x=%.1f 期望 230=50+90×2·自入场 0 起积）" % av7_p.x)
+	av7.set_state(av7_rows, 200, {"AW_cl": 20}, 0) ## f=200≥60+120=180——末片段后冻结
+	if not av7._frame_chars.is_empty():
+		fails += 1
+		print("EC_FAIL: AV7c 末片段后运动未冻结（%s）" % str(av7._frame_chars))
+	## AV7d 性能红线：连续 300 帧 set_state（播放推进路径）帧均<10ms
+	var t_us := Time.get_ticks_usec()
+	for avf in range(200, 500):
+		av7.set_state(av7_rows, avf, {"AW_cl": 20}, 0)
+	var dt_ms: float = float(Time.get_ticks_usec() - t_us) / 1000.0 / 300.0
+	if dt_ms > 10.0:
+		fails += 1
+		print("EC_FAIL: AV7d 帧重建超红线（%.2fms/帧>10ms）" % dt_ms)
+	else:
+		print("AV7_PERF=%.2fms/帧" % dt_ms)
+	av7.free()
 	ed2.queue_free()
 	if fails == 0:
 		print("EC_OK")
