@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cclipvisprobe"]
+
+[ext_resource type="Script" path="res://Tests/clip_visual_probe.gd" id="1"]
+
+[node name="ClipVisualProbe" type="Node"]
+script = ExtResource("1")
