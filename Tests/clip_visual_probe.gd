@@ -83,6 +83,20 @@ func _ready() -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(ProjectSettings.globalize_path("res://Tests/_vis_full.png"))
 	print("VIS_SHOT saved full")
+	## —— m197 三帧对照：弹幕群位置固定（发射帧冻结）+角色连续移动 ——
+	for shot in [[70, "_vis_f70"], [90, "_vis_f90"], [110, "_vis_f110"]]:
+		ed._cp_canvas.set_state(ed._ch_rows, int(shot[0]), ed._clip_lengths_map(), 0)
+		await get_tree().process_frame
+		var im2 := get_viewport().get_texture().get_image()
+		im2.save_png(ProjectSettings.globalize_path("res://Tests/%s.png" % str(shot[1])))
+		var cp2: Control = ed._cp_canvas
+		var bpos := "none"
+		if not (cp2._frame_bullets as Array).is_empty() and (cp2._frame_bullets[0] as Dictionary).has("pos"):
+			bpos = str((cp2._frame_bullets[0] as Dictionary)["pos"])
+		print("VIS_FRAME f=%d chars=%s bullets_n=%d b0=%s" % [int(shot[0]),
+			str((cp2._frame_chars[0]["pos"] as Vector2) if not (cp2._frame_chars as Array).is_empty() else Vector2(-1, -1)),
+			(cp2._frame_bullets as Array).size(), bpos])
+	print("VIS_SHOT saved frames")
 	GameGlobals.mod_events.erase("vis_ev")
 	var kept: Array = []
 	for c in GameGlobals.editor_clips:
