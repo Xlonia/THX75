@@ -216,14 +216,15 @@ func _ready() -> void:
 			fails += 1
 			print("EC_FAIL: M3 节点图判定区仍一条高（h=%d——#11 几何未修）" % int(ed2._ng.size.y))
 		## O【m149 #4/#5】预览与播放：演练画面实建+播放状态机切换
+		## 【m198】画布迁入 ScrollContainer——尺寸=内容 min（px 投射驱动）·断言改 min 语义
 		ed2._on_ws_selected("clipview")
 		await get_tree().process_frame
 		if ed2._cp_canvas == null:
 			fails += 1
 			print("EC_FAIL: O1 演练画面未建")
-		elif ed2._cp_canvas.size.y < 200.0:
+		elif ed2._cp_canvas.custom_minimum_size.y < 200.0 or ed2._cp_canvas._px <= 0.0:
 			fails += 1
-			print("EC_FAIL: O2 演练画面塌缩（h=%d——#4 中央页锚点未生效）" % int(ed2._cp_canvas.size.y))
+			print("EC_FAIL: O2 演练画面内容尺寸未生效（min_h=%d px=%.2f）" % [int(ed2._cp_canvas.custom_minimum_size.y), ed2._cp_canvas._px])
 		ed2._tl_toggle_play()
 		if not ed2._tl_playing or (ed2._tl_play_btn != null and ed2._tl_play_btn.text != "⏸"):
 			fails += 1
