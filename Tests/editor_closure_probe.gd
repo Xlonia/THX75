@@ -5,6 +5,169 @@ extends Node
 ## C. 内核配置写 content/（write_json 落盘+读回）
 ## D. 素材列举合并（ContentFS.list_dir——内置回落命中）
 ## E. 对话框 ACCESS_FILESYSTEM（三处现状断言）
+## 【m199 作者令】布局整治回归面——非最大化默认窗 1152×648 的几何断言（作者反馈：
+## 预览只有一条缝/缩放不同步/时间轴空缺/右坞显示不全/红线莫名/顶底空间浪费）
+func _aw_count_extra(n: Node, root: Node) -> int:
+	if n != root and n is Control and not (n as Control).is_visible_in_tree():
+		return 0
+	var cnt := 0
+	if n is Label or n is Button:
+		cnt += 1
+	for c in n.get_children():
+		cnt += _aw_count_extra(c, root)
+	return cnt
+
+func _aw_frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func _aw_layout(fails: int) -> int:
+	## 独立编辑器实例（AQ8 段已释放 ed2——此前尾段对已释放实例 queue_free=脚本错误）
+	var ed3: Control = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd") as GDScript).new()
+	var wrap3 := Control.new()
+	wrap3.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wrap3)
+	wrap3.add_child(ed3)
+	ed3.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await _aw_frames(4)
+	get_window().size = Vector2i(1152, 648)
+	ed3._on_ws_selected("clip")
+	var aw_clip := ClipData.new()
+	aw_clip.clip_name = "AW_cl"
+	aw_clip.length_ticks = 20
+	aw_clip.end_tick = 20
+	GameGlobals.editor_clips.append(aw_clip)
+	ed3._ch_rows = [{"id": "AW", "name": "AW章", "order": "1", "entrance_clips": "", "chars": "AWc:0:-1:100,200:stay",
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}]
+	ed3._tl_canvas.clip_lengths = ed3._clip_lengths_map()
+	ed3._tl_canvas.set_rows(ed3._ch_rows)
+	ed3._tl_canvas.set_edit_mode(0)
+	ed3._clip_set_mode("edit")
+	await _aw_frames(4)
+	var aw_sc: ScrollContainer = ed3._cp_scroll
+	var aw_tl: Control = ed3._tl_canvas
+	var aw_dock: Control = aw_tl.get_parent().get_parent().get_parent().get_parent() ## 时间轴→滚动框→内容→面板→坞
+	print("AW_GEO scroll=%s px=%.3f tl_min=%s tl_h=%.0f dock_h=%.0f" % [str(aw_sc.size), float(ed3._cp_canvas._px),
+		str(aw_tl.get_combined_minimum_size()), aw_tl.size.y, aw_dock.size.y])
+	## AW1 预览视口高（四轨·默认窗）：此前 20px（缩放条竖排吃 136px+两字幕+定值坞）
+	if aw_sc.size.y < 280.0:
+		fails += 1
+		print("EC_FAIL: AW1 预览视口高 %d < 280（默认窗 1152×648 四轨）" % int(aw_sc.size.y))
+	## AW2 自适配=吃满视口高（内容高=外框高−预留 8）
+	if absf(400.0 * float(ed3._cp_canvas._px) + 16.0 - (aw_sc.size.y - 8.0)) > 1.0:
+		fails += 1
+		print("EC_FAIL: AW2 适配高度不贴合（px=%.3f scroll_h=%.0f）" % [float(ed3._cp_canvas._px), aw_sc.size.y])
+	## AW3 缩放同步（1:1=每像素对应·内容 400+16 出滚动条；改窗→适配跟随）
+	ed3._cp_canvas.zoom_100()
+	if absf(float(ed3._cp_canvas._px) - 1.0) > 0.001 or absf(ed3._cp_canvas.custom_minimum_size.y - 416.0) > 0.5:
+		fails += 1
+		print("EC_FAIL: AW3a 预览 1:1 未生效（px=%.3f min_h=%.0f）" % [float(ed3._cp_canvas._px), ed3._cp_canvas.custom_minimum_size.y])
+	ed3._cp_canvas.zoom_fit()
+	await _aw_frames(3)
+	var aw_px1: float = float(ed3._cp_canvas._px) ## 适配态基线（1152×648）
+	get_window().size = Vector2i(1400, 800)
+	await _aw_frames(4)
+	if float(ed3._cp_canvas._px) <= aw_px1 + 0.15:
+		fails += 1
+		print("EC_FAIL: AW3b 改窗后预览未同步适配（px %.3f→%.3f）" % [aw_px1, float(ed3._cp_canvas._px)])
+	get_window().size = Vector2i(1152, 648)
+	await _aw_frames(4)
+	## AW4 时间轴最小高=行数驱动（无定值空缺：坞高≈时间轴+工具条）
+	var aw_need: float = aw_tl._lane_y((aw_tl._vrows as Array).size()) + 8.0
+	if absf(aw_tl.get_combined_minimum_size().y - aw_need) > 0.5 or absf(aw_tl.size.y - aw_need) > 0.5:
+		fails += 1
+		print("EC_FAIL: AW4a 时间轴最小高非行数驱动（min=%.0f size=%.0f need=%.0f）" % [
+			aw_tl.get_combined_minimum_size().y, aw_tl.size.y, aw_need])
+	var aw_sch: float = ed3._tl_scroll.size.y ## 滚动框可见高（坞贴合对象）
+	if aw_dock.size.y - aw_sch > 44.0:
+		fails += 1
+		print("EC_FAIL: AW4b 时间轴坞有空缺（坞 %.0f − 时间轴滚动框 %.0f > 44）" % [aw_dock.size.y, aw_sch])
+	## AW5 中央预览区纯净化：clipview 页可见子树内无 Label/Button（两字幕/缩放条已迁出）
+	var aw_extra: int = _aw_count_extra(ed3._pages["clipview"], ed3._pages["clipview"])
+	if aw_extra != 0:
+		fails += 1
+		print("EC_FAIL: AW5 中央预览区仍有 %d 个字幕/按钮（应只留画布）" % aw_extra)
+	## AW11 多行场景（十角色）：坞按行数贴合（封顶=中部保底 240）·可拖缩下限=基础四轨高
+	var aw_chars := ""
+	for ai in range(10):
+		aw_chars += (";" if aw_chars != "" else "") + "AWc%d:0:-1:%d,%d:stay" % [ai, 50 + ai * 20, 100]
+	ed3._ch_rows = [{"id": "AW3", "name": "AW3章", "order": "1", "entrance_clips": "", "chars": aw_chars,
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": ""}]
+	ed3._tl_canvas.set_rows(ed3._ch_rows)
+	await _aw_frames(4)
+	var aw_need2: float = aw_tl._lane_y((aw_tl._vrows as Array).size()) + 8.0
+	var aw_cap: float = maxf(ed3._shell_v2.main_split().size.y - 240.0 - 4.0 - 48.0, 70.0)
+	if absf(aw_dock.size.y - (minf(aw_need2, aw_cap) + 39.0)) > 2.0:
+		fails += 1
+		print("EC_FAIL: AW11a 多行坞高未按行数贴合（坞=%.0f need=%.0f cap=%.0f）" % [aw_dock.size.y, aw_need2, aw_cap])
+	if absf(ed3._tl_scroll.custom_minimum_size.y - aw_tl.base_floor_h()) > 0.5:
+		fails += 1
+		print("EC_FAIL: AW11b 可拖缩下限≠基础四轨高（%.0f 应 %.0f）" % [ed3._tl_scroll.custom_minimum_size.y, aw_tl.base_floor_h()])
+	if aw_dock.get_combined_minimum_size().y > aw_tl.base_floor_h() + 40.0:
+		fails += 1
+		print("EC_FAIL: AW11c 坞最小高高于基础轨+工具条（拖不小——%.0f）" % aw_dock.get_combined_minimum_size().y)
+	print("AW_GEO2 多行 dock=%.0f need=%.0f scroll_min=%.0f dock_min=%.0f" % [aw_dock.size.y, aw_need2, ed3._tl_scroll.custom_minimum_size.y, aw_dock.get_combined_minimum_size().y])
+	## AW8 播放头=纯播放指示器（闲置/暂停不可见·播放可见——"莫名出现的红线"根除）
+	if aw_tl.head_visible:
+		fails += 1
+		print("EC_FAIL: AW8a 闲置态播放头仍可见")
+	ed3._tl_toggle_play()
+	if not aw_tl.head_visible:
+		fails += 1
+		print("EC_FAIL: AW8b 播放中播放头不可见")
+	ed3._tl_toggle_play()
+	if aw_tl.head_visible:
+		fails += 1
+		print("EC_FAIL: AW8c 暂停后播放头未移除")
+	if ed3._tl_play_btn == null or ed3._tl_play_btn.text != "▶":
+		fails += 1
+		print("EC_FAIL: AW7 ▶ 播放钮引用错误（%s）" % ("null" if ed3._tl_play_btn == null else ed3._tl_play_btn.text))
+	## AW9 底栏并入切换条（状态字幕+四常驻钮与五切换钮同排）
+	var sb: HBoxContainer = ed3._shell_v2.switchbar()
+	if ed3._status == null or ed3._status.get_parent() != sb:
+		fails += 1
+		print("EC_FAIL: AW9a 状态字幕不在切换条")
+	var aw_tools := 0
+	for c in sb.get_children():
+		if c is Button and (c as Button).button_group == null:
+			aw_tools += 1
+	if aw_tools != 4:
+		fails += 1
+		print("EC_FAIL: AW9b 切换条常驻工具钮=%d 应 4（试炼场/弹幕预览/运算工具/参数工具）" % aw_tools)
+	## AW6 切换钮归位（顶栏「角色/弹幕」专行撤销→角色工作区·位置页右坞）
+	ed3._on_ws_selected("chara")
+	var aw_in_dock := false
+	var aw_n: Node = ed3._top_switch_chara
+	while aw_n != null:
+		if aw_n == ed3._shell_v2.right_dock():
+			aw_in_dock = true
+			break
+		aw_n = aw_n.get_parent()
+	if not aw_in_dock:
+		fails += 1
+		print("EC_FAIL: AW6 角色/弹幕切换钮不在位置页右坞")
+	## AW10 先运动后片段→moves 清钳（m198b 四处 hook 行为验证：安放/改长/拖块）
+	ed3._on_ws_selected("clip")
+	ed3._ch_rows = [{"id": "AW2", "name": "AW2章", "order": "1", "entrance_clips": "", "chars": "AWc:0:-1:100,200:stay",
+		"chara_clips": "", "background": "", "local_triggers": "", "globe_triggers": "", "moves": "AWc@900:phy(0,0,1)"}]
+	ed3._tl_canvas.set_rows(ed3._ch_rows)
+	ed3._tl_on_chara_clip_dropped(0, "AWc", "AW_cl", 60) ## AW_cl=20tick=120 帧 → 区间 [60,180)
+	if not str(ed3._ch_rows[0]["moves"]).contains("@179:"):
+		fails += 1
+		print("EC_FAIL: AW10a 先运动后片段未清钳（moves=%s）" % str(ed3._ch_rows[0]["moves"]))
+	ed3._tl_on_cclip_len(0, "AWc", "AW_cl", 60, 60) ## 长度改 60 **帧**（chara_clips len=帧·B1 契约）→ [60,120)
+	if not str(ed3._ch_rows[0]["moves"]).contains("@119:"):
+		fails += 1
+		print("EC_FAIL: AW10b 改长度后未再钳（moves=%s）" % str(ed3._ch_rows[0]["moves"]))
+	ed3._tl_on_cclip_moved(0, "AWc", "AW_cl", 60, 0) ## 拖块到 0 → [0,60)
+	if not str(ed3._ch_rows[0]["moves"]).contains("@59:"):
+		fails += 1
+		print("EC_FAIL: AW10c 拖片段块后未再钳（moves=%s）" % str(ed3._ch_rows[0]["moves"]))
+	GameGlobals.editor_clips.erase(aw_clip)
+	ed3.queue_free()
+	wrap3.queue_free()
+	return fails
+
 func _ready() -> void:
 	var fails := 0
 	## A. 编辑器脚本健康
@@ -52,7 +215,8 @@ func _ready() -> void:
 	else:
 		var n_ws := 0
 		for c in ed2._shell_v2._switchbar.get_children():
-			n_ws += 1
+			if c is Button and (c as Button).button_group != null:
+				n_ws += 1 ## 【m199】切换条并入状态字幕+四常驻钮——只数带按钮组的工作区钮
 		if n_ws != 5: ## 【m184 作者令】"关卡"工作区撤除（合并进关卡剪辑=5：角色/弹幕/关卡剪辑/逻辑/场地）
 			fails += 1
 			print("EC_FAIL: F2 切换条=%d 应 5" % n_ws)
@@ -119,13 +283,19 @@ func _ready() -> void:
 		if ed2._tl_canvas == null:
 			fails += 1
 			print("EC_FAIL: I1 总剪辑时间轴未建")
-		var trig_tabs: TabContainer = null
-		for c3 in ed2._shell_v2.right_dock().get_children():
-			if c3 is TabContainer:
-				trig_tabs = c3
-		if trig_tabs == null or trig_tabs.get_tab_count() != 5: ## 【m189】+角色属性=五标签（作者令·片段/角色属性直改右坞）
+		## 【m199】五标签=等分坞宽自绘标签头（容器自带标签条隐藏——270px 坞宽内五页全显）
+		var trig_tabs: TabContainer = ed2._clip_dock_tabs
+		if trig_tabs == null or trig_tabs.get_tab_count() != 5 or trig_tabs.tabs_visible: ## 【m189】+角色属性=五标签（作者令·片段/角色属性直改右坞）
 			fails += 1
-			print("EC_FAIL: I2 右坞五标签未挂（%s）" % ("null" if trig_tabs == null else str(trig_tabs.get_tab_count())))
+			print("EC_FAIL: I2 右坞五标签未挂/标签头形态不符（%s）" % ("null" if trig_tabs == null else "%d tabs_visible=%s" % [trig_tabs.get_tab_count(), str(trig_tabs.tabs_visible)]))
+		else:
+			var head_btns := 0
+			for hc in trig_tabs.get_parent().get_child(0).get_children():
+				if hc is Button:
+					head_btns += 1
+			if head_btns != 5:
+				fails += 1
+				print("EC_FAIL: I3 右坞标签头钮=%d 应 5（五页全显）" % head_btns)
 		ed2._on_ws_selected("chara")
 		## J【m138】左坞素材库坍缩诊断（作者 1130 实测"一下子没了"——真实
 		## 窗口尺寸下断言；headless 默认小窗会把 VSplit 钳到最小=数字失真）
@@ -222,9 +392,9 @@ func _ready() -> void:
 		if ed2._cp_canvas == null:
 			fails += 1
 			print("EC_FAIL: O1 演练画面未建")
-		elif ed2._cp_canvas.custom_minimum_size.y < 200.0 or ed2._cp_canvas._px <= 0.0:
+		elif ed2._cp_canvas._px <= 0.0: ## 【m199】尺寸语义改由 AW 段按视口高断言（适配=吃满中央）
 			fails += 1
-			print("EC_FAIL: O2 演练画面内容尺寸未生效（min_h=%d px=%.2f）" % [int(ed2._cp_canvas.custom_minimum_size.y), ed2._cp_canvas._px])
+			print("EC_FAIL: O2 演练画面像素比未生效（px=%.2f）" % ed2._cp_canvas._px)
 		ed2._tl_toggle_play()
 		if not ed2._tl_playing or (ed2._tl_play_btn != null and ed2._tl_play_btn.text != "⏸"):
 			fails += 1
@@ -722,7 +892,7 @@ func _ready() -> void:
 		fails += 1
 		print("EC_FAIL: AE3 运动走向页未转章节 moves 展示")
 	## AE4 触发器页=可编辑+作用域+合法模板（旧版只读 Label+模板缺类型前缀）
-	if "_trig_row_write" not in edsrc10 or "globe_triggers——globe_ 前缀语义" not in edsrc10:
+	if "_trig_row_write" not in edsrc10 or "globe_ 前缀语义" not in edsrc10: ## 【m199】作用域说明由条目括注转悬停提示（条目文案收短=不撑宽右坞）
 		fails += 1
 		print("EC_FAIL: AE4 触发器页缺可编辑/作用域")
 	if "threshold:chaptertime>=60=toast(到位)" not in edsrc10:
@@ -1534,7 +1704,7 @@ func _ready() -> void:
 	else:
 		print("AV7_PERF=%.2fms/帧" % dt_ms)
 	av7.free()
-	ed2.queue_free()
+	fails = await _aw_layout(fails) ## 【m199】布局整治回归面
 	if fails == 0:
 		print("EC_OK")
 	else:

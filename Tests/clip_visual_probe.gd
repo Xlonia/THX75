@@ -6,7 +6,14 @@ extends Node
 ## 分水岭取证：VIS_SHOT 打印 bullets/chars 数据量+截图看渲染——
 ## 数据 0=数据层问题（快照/事件链）；数据>0 截图黑=渲染层问题（舞台/变换）。
 ## 带窗口跑：Godot_console.exe --path . res://Tests/clip_visual_probe.tscn（无 --headless）
+## 截图输出：%TEMP%/thx_shots/_vis_*.png（m199 起不再落 res://Tests）
 ## =============================================================
+## 【m199】取证截图落系统临时目录（res://Tests 内落图=仓库里堆未跟踪 png+.import 噪声）
+func _shot(nm: String) -> String:
+	var d: String = OS.get_environment("TEMP").replace("\\", "/").rstrip("/") + "/thx_shots"
+	DirAccess.make_dir_recursive_absolute(d)
+	return d + "/" + nm
+
 func _ready() -> void:
 	get_window().size = Vector2i(1600, 950) ## 【m198b】常规编辑器窗口规格（650 矮窗=中央区 210px 布局极限态）
 	var ed: Control = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd") as GDScript).new()
@@ -82,7 +89,7 @@ func _ready() -> void:
 		str(cp._stage != null), str(cp._stage.position if cp._stage != null else Vector2.ZERO),
 		str(cp._stage.scale if cp._stage != null else Vector2.ZERO)])
 	var img := get_viewport().get_texture().get_image()
-	img.save_png(ProjectSettings.globalize_path("res://Tests/_vis_full.png"))
+	img.save_png(_shot("_vis_full.png"))
 	print("VIS_SHOT saved full")
 	## 【m198b 布局取证】画布全局矩形+各层尺寸/可见性+裁剪截图
 	var sc: ScrollContainer = ed._cp_scroll
@@ -97,14 +104,14 @@ func _ready() -> void:
 		n = n.get_parent()
 	print("VIS_CHAIN ", " <- ".join(PackedStringArray(vis_chain)))
 	var reg: Image = img.get_region(Rect2i(cp.get_global_rect()))
-	reg.save_png(ProjectSettings.globalize_path("res://Tests/_vis_canvas.png"))
+	reg.save_png(_shot("_vis_canvas.png"))
 	print("VIS_SHOT saved canvas crop")
 	## —— m197 三帧对照：弹幕群位置固定（发射帧冻结）+角色连续移动 ——
 	for shot in [[70, "_vis_f70"], [90, "_vis_f90"], [110, "_vis_f110"]]:
 		ed._cp_canvas.set_state(ed._ch_rows, int(shot[0]), ed._clip_lengths_map(), 0)
 		await get_tree().process_frame
 		var im2 := get_viewport().get_texture().get_image()
-		im2.save_png(ProjectSettings.globalize_path("res://Tests/%s.png" % str(shot[1])))
+		im2.save_png(_shot("%s.png" % str(shot[1])))
 		var cp2: Control = ed._cp_canvas
 		var bpos := "none"
 		if not (cp2._frame_bullets as Array).is_empty() and (cp2._frame_bullets[0] as Dictionary).has("pos"):
