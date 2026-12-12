@@ -8,6 +8,7 @@ extends Node
 ## 带窗口跑：Godot_console.exe --path . res://Tests/clip_visual_probe.tscn（无 --headless）
 ## =============================================================
 func _ready() -> void:
+	get_window().size = Vector2i(1600, 950) ## 【m198b】常规编辑器窗口规格（650 矮窗=中央区 210px 布局极限态）
 	var ed: Control = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd") as GDScript).new()
 	var wrapc := Control.new()
 	wrapc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -83,6 +84,21 @@ func _ready() -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(ProjectSettings.globalize_path("res://Tests/_vis_full.png"))
 	print("VIS_SHOT saved full")
+	## 【m198b 布局取证】画布全局矩形+各层尺寸/可见性+裁剪截图
+	var sc: ScrollContainer = ed._cp_scroll
+	print("VIS_LAY cp_grect=%s cp_size=%s scroll_size=%s cp_in_tree=%s cp_clip=%s box_size=%s" % [
+		str(cp.get_global_rect()), str(cp.size), str(sc.size if sc != null else Vector2(-1, -1)),
+		str(cp.is_inside_tree()), str(cp.clip_contents),
+		str((cp.get_parent() as Control).size if cp.get_parent() is Control else Vector2(-1, -1))])
+	var vis_chain := []
+	var n: Node = cp
+	while n != null and n is Control:
+		vis_chain.append("%s:v=%s,s=%s" % [n.get_class(), str((n as Control).visible), str((n as Control).size)])
+		n = n.get_parent()
+	print("VIS_CHAIN ", " <- ".join(PackedStringArray(vis_chain)))
+	var reg: Image = img.get_region(Rect2i(cp.get_global_rect()))
+	reg.save_png(ProjectSettings.globalize_path("res://Tests/_vis_canvas.png"))
+	print("VIS_SHOT saved canvas crop")
 	## —— m197 三帧对照：弹幕群位置固定（发射帧冻结）+角色连续移动 ——
 	for shot in [[70, "_vis_f70"], [90, "_vis_f90"], [110, "_vis_f110"]]:
 		ed._cp_canvas.set_state(ed._ch_rows, int(shot[0]), ed._clip_lengths_map(), 0)
