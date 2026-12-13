@@ -21,6 +21,66 @@ func _aw_frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
 
+## 【m200 作者裁定③】窗口偏好两勾选框（默认关·互斥）+项目设置「设置」「探针」空页签根修
+func _ax_settings(fails: int) -> int:
+	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
+	var path0: String = str(cls.editor_prefs_path)
+	cls.editor_prefs_path = "res://Tests/_ax_prefs.json" ## 本机偏好路径重定向到工程内（探针不动真实偏好）
+	if FileAccess.file_exists(cls.editor_prefs_path):
+		DirAccess.remove_absolute(cls.editor_prefs_path)
+	var ed5: Control = cls.new()
+	var wrap5 := Control.new()
+	wrap5.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wrap5)
+	wrap5.add_child(ed5)
+	ed5.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await _aw_frames(4)
+	ed5._open_project_settings()
+	await _aw_frames(3)
+	var tabs: TabContainer = ed5._proj_tabs
+	var titles: PackedStringArray = []
+	for i in tabs.get_tab_count():
+		titles.append(tabs.get_tab_title(i))
+	## AX1 五页签
+	if titles.size() != 5:
+		fails += 1
+		print("EC_FAIL: AX1 项目设置页签数 %d≠5（%s）" % [titles.size(), "/".join(titles)])
+	## AX2 「设置」「探针」非空（m135 起空页签：构建函数自挂 _page_holder→页签 add_child 被拒）
+	for ti in [1, 2]:
+		var pg: Control = tabs.get_child(ti) as Control
+		var inner: Control = pg.get_child(0) as Control if pg != null and pg.get_child_count() > 0 else null
+		if inner == null or inner.get_combined_minimum_size().y <= 40.0 or pg.get_parent() != tabs:
+			fails += 1
+			print("EC_FAIL: AX2 页签「%s」空或未挂页签（parent=%s）" % [tabs.get_tab_title(ti), str(pg.get_parent()) if pg != null else "-"])
+	## AX3 两勾选框存在且默认未勾；默认不写偏好文件
+	var cbm: CheckBox = tabs.find_child("WinStartMax", true, false)
+	var cbr: CheckBox = tabs.find_child("WinRemember", true, false)
+	if cbm == null or cbr == null or cbm.button_pressed or cbr.button_pressed:
+		fails += 1
+		print("EC_FAIL: AX3 窗口两勾选框缺失或默认非关（有 max=%s rem=%s）" % [str(cbm != null), str(cbr != null)])
+	if FileAccess.file_exists(cls.editor_prefs_path):
+		fails += 1
+		print("EC_FAIL: AX3b 默认关却写了偏好文件")
+	## AX4 互斥落盘（勾「启动最大化」→「记住上次」自动取消）
+	if cbr != null:
+		cbr.button_pressed = true
+		await _aw_frames(2)
+	if cbm != null:
+		cbm.button_pressed = true
+		await _aw_frames(2)
+	var p4: Dictionary = ed5._load_editor_prefs()
+	if cbr == null or cbr.button_pressed or bool(p4.get("win_remember", true)) or not bool(p4.get("win_start_max", false)):
+		fails += 1
+		print("EC_FAIL: AX4 互斥落盘不符（rem_pressed=%s prefs=%s）" % [str(cbr != null and cbr.button_pressed), str(p4)])
+	## 清理（工作集清空=EXIT_TREE 兜底不写官方表；偏好路径与测试文件复位）
+	ed5.events.clear()
+	wrap5.queue_free()
+	await _aw_frames(2)
+	if FileAccess.file_exists(cls.editor_prefs_path):
+		DirAccess.remove_absolute(cls.editor_prefs_path)
+	cls.editor_prefs_path = path0
+	return fails
+
 func _aw_layout(fails: int) -> int:
 	## 独立编辑器实例（AQ8 段已释放 ed2——此前尾段对已释放实例 queue_free=脚本错误）
 	var ed3: Control = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd") as GDScript).new()
@@ -1704,6 +1764,7 @@ func _ready() -> void:
 	else:
 		print("AV7_PERF=%.2fms/帧" % dt_ms)
 	av7.free()
+	fails = await _ax_settings(fails) ## 【m200】窗口偏好勾选框+项目设置空页签根修
 	fails = await _aw_layout(fails) ## 【m199】布局整治回归面
 	if fails == 0:
 		print("EC_OK")
