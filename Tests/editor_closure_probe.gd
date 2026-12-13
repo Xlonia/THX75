@@ -21,6 +21,114 @@ func _aw_frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
 
+## 【流程系统 F1·批复 20261214】逻辑页原地改造+脚本文件管理+剪辑右坞挂载UI+旧格式一键迁移
+func _ay_flow_f1(fails: int) -> int:
+	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
+	var ed2: Control = cls.new()
+	var wrap6 := Control.new()
+	wrap6.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wrap6)
+	wrap6.add_child(ed2)
+	ed2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await _aw_frames(4)
+	var cfg_backup: Dictionary = THXKit.scenario_cfg.duplicate(true)
+	var created_files: PackedStringArray = []
+	ed2._on_ws_selected("logic")
+	await _aw_frames(2)
+	## AY1 示例链合规 + 新建保存脚本
+	ed2._ng_demo()
+	await _aw_frames(1)
+	var cmp0: Dictionary = FlowGraph.compile(ed2._ng.nodes, "__ec_ay_demo")
+	if ed2._ng.nodes.size() < 5 or not (cmp0.get("errors", PackedStringArray()) as PackedStringArray).is_empty() \
+			or not (cmp0.get("warnings", PackedStringArray()) as PackedStringArray).is_empty():
+		fails += 1
+		print("EC_FAIL: AY1a 示例脚本节点数/编译异常 n=%d errs=%s warns=%s" % [
+			ed2._ng.nodes.size(), str(cmp0.get("errors", [])), str(cmp0.get("warnings", []))])
+	var e_new: String = ed2._ng_create_script_apply("__ec_ay_s1", true)
+	if e_new != "" or not FlowScriptStore.exists("__ec_ay_s1"):
+		fails += 1
+		print("EC_FAIL: AY1b 保存脚本失败：%s" % e_new)
+	else:
+		created_files.append("__ec_ay_s1")
+	## AY2 结构错→节点红框高亮且拒存
+	var extra_t: String = ed2._ng.add_node("trig", Vector2(40, 360))
+	await _aw_frames(1)
+	if not ed2._ng.error_ids.has(extra_t):
+		fails += 1
+		print("EC_FAIL: AY2a 多余触发器未标红框 error_ids=%s" % str(ed2._ng.error_ids.keys()))
+	var bad_w: Dictionary = FlowScriptStore.write_graph("__ec_ay_bad", ed2._ng.nodes)
+	if bool(bad_w.get("ok", false)):
+		fails += 1
+		print("EC_FAIL: AY2b 结构错未被拒存")
+	## AY3 素材库「逻辑」列出 scripts 目录下的新建脚本
+	ed2._asset_cat("逻辑")
+	var found_s1 := false
+	for ai in ed2._assets.item_count:
+		if str(ed2._assets.get_item_metadata(ai)) == "__ec_ay_s1":
+			found_s1 = true
+			break
+	if not found_s1:
+		fails += 1
+		print("EC_FAIL: AY3 素材库「逻辑」未列出新建脚本 __ec_ay_s1")
+	## AY4 建关卡级脚本 g_starter 与章节+关卡操作例外脚本 l_starter→dialog，验证挂载等级门（批复 3/6）
+	var sc_lv := FlowScript.make("__ec_ay_lv", "g_starter", {}, [{"op": "toast", "args": ["开"]}])
+	FlowScriptStore.write_graph("__ec_ay_lv", FlowGraph.nodes_from_script(sc_lv))
+	created_files.append("__ec_ay_lv")
+	var sc_exc := FlowScript.make("__ec_ay_exc", "l_starter", {}, [{"op": "dialog", "args": ["开场"]}])
+	FlowScriptStore.write_graph("__ec_ay_exc", FlowGraph.nodes_from_script(sc_exc))
+	created_files.append("__ec_ay_exc")
+	ed2._on_ws_selected("clip")
+	await _aw_frames(2)
+	ed2._ch_rows = [{"id": "ay_c1", "name": "AY测试章", "order": "1", "transition": "next",
+		"local_triggers": "starter:toast(开场);threshold:chaptertime>=30=toast(到位)",
+		"globe_triggers": "stage:toast(开局)", "scripts": ""}]
+	ed2._trig_sel = 0
+	var err_bad_ch: String = ed2._mount_chapter_script(0, "__ec_ay_lv")
+	if err_bad_ch == "":
+		fails += 1
+		print("EC_FAIL: AY4a 关卡级触发器 g_starter 挂章节应被拒绝（批复 3）")
+	var err_lv: String = ed2._mount_level_script("__ec_ay_lv")
+	if err_lv != "" or not FlowScriptStore.level_mounting("__ec_ay_lv"):
+		fails += 1
+		print("EC_FAIL: AY4b 关卡级脚本挂关卡失败：%s" % err_lv)
+	var err_exc: String = ed2._mount_chapter_script(0, "__ec_ay_exc")
+	if err_exc != "" or not FlowScriptStore.parse_list(str(ed2._ch_rows[0].get("scripts", ""))).has("__ec_ay_exc"):
+		fails += 1
+		print("EC_FAIL: AY4c 章节+关卡操作例外脚本挂章节被拒：%s" % err_exc)
+	## AY5 重命名脚本同步更新章节与关卡挂载引用
+	ed2._ng_load_script("__ec_ay_lv")
+	var err_ren: String = ed2._ng_rename_script_apply("__ec_ay_lv", "__ec_ay_lv2")
+	if err_ren != "" or not FlowScriptStore.exists("__ec_ay_lv2") or FlowScriptStore.exists("__ec_ay_lv") \
+			or not FlowScriptStore.level_mounting("__ec_ay_lv2"):
+		fails += 1
+		print("EC_FAIL: AY5 脚本重命名或关卡引用同步失败 err=%s" % err_ren)
+	else:
+		created_files.append("__ec_ay_lv2")
+	## AY6 旧格式一键迁移（批复 9）：local→章节 scripts，globe→level_scripts，旧单元格清空
+	var mig: Dictionary = ed2._trig_migrate_chapter(0)
+	var mig_created: PackedStringArray = mig.get("created", PackedStringArray())
+	for mn in mig_created:
+		created_files.append(mn)
+	if mig_created.size() != 3 or str(ed2._ch_rows[0].get("local_triggers", "")) != "" \
+			or str(ed2._ch_rows[0].get("globe_triggers", "")) != "":
+		fails += 1
+		print("EC_FAIL: AY6a 旧格式迁移结果不符 created=%s loc=%s glb=%s" % [
+			str(mig_created), str(ed2._ch_rows[0].get("local_triggers", "")), str(ed2._ch_rows[0].get("globe_triggers", ""))])
+	var ch_sc_after: PackedStringArray = FlowScriptStore.parse_list(str(ed2._ch_rows[0].get("scripts", "")))
+	if ch_sc_after.size() < 3 or FlowScriptStore.level_scripts().size() < 2:
+		fails += 1
+		print("EC_FAIL: AY6b 迁移后挂载不符 chap=%s level=%s" % [str(ch_sc_after), str(FlowScriptStore.level_scripts())])
+	## AY7 清理测试脚本与还原配置（零残留）
+	for fn in created_files:
+		if FlowScriptStore.exists(fn):
+			FlowScriptStore.delete(fn)
+	THXKit.scenario_cfg = cfg_backup
+	ContentFS.write_json(FlowScriptStore.CFG_REL, THXKit.scenario_cfg)
+	wrap6.queue_free()
+	await _aw_frames(1)
+	print("AY_FLOW_OK")
+	return fails
+
 ## 【m200 作者裁定③】窗口偏好两勾选框（默认关·互斥）+项目设置「设置」「探针」空页签根修
 func _ax_settings(fails: int) -> int:
 	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
@@ -405,7 +513,7 @@ func _ready() -> void:
 				fails += 1
 				print("EC_FAIL: L2 示例链节点=%d 应≥4" % ed2._ng.nodes.size())
 			var j: String = ed2._ng.serialize()
-			if not (j.contains("thx_flow_v1") and j.contains("trig")):
+			if not (j.contains("thx_flow_v2") and j.contains("trig")):
 				fails += 1
 				print("EC_FAIL: L3 序列化缺标记")
 			if not ed2._ng.deserialize(j):
@@ -887,12 +995,14 @@ func _ready() -> void:
 			if str(n_ad.get("type", "")) == "func":
 				fnode_ad = n_ad
 	var ad2_ok := false
-	if not fnode_ad.is_empty() and (fnode_ad.get("params", []) as Array).size() > 0:
-		var p_ad: Dictionary = (fnode_ad.get("params", []) as Array)[0]
-		ad2_ok = str(p_ad.get("kind", "")) == "value" ## 【A12 v2】value=节点内输入框形态
+	if not fnode_ad.is_empty() and (fnode_ad.get("params", []) as Array).size() >= 2:
+		var p_ad0: Dictionary = (fnode_ad.get("params", []) as Array)[0]
+		var p_ad1: Dictionary = (fnode_ad.get("params", []) as Array)[1]
+		ad2_ok = str(p_ad0.get("kind", "")) == "conn" and str(p_ad0.get("name", "")) == FlowGraph.SLOT_EXEC \
+			and str(p_ad1.get("kind", "")) == "value" ## 【流程 F1】首槽=接续(conn)·其后形参=节点内输入框(value)
 	if not ad2_ok:
 		fails += 1
-		print("EC_FAIL: AD2 函数节点形参未转 value 槽（A12 v2）")
+		print("EC_FAIL: AD2 操作节点槽形不符（应为接续 conn + 形参 value）")
 	var edsrc9: String = (ed as GDScript).source_code
 	if "导出章节 .thx" not in edsrc9:
 		fails += 1
@@ -1764,6 +1874,7 @@ func _ready() -> void:
 	else:
 		print("AV7_PERF=%.2fms/帧" % dt_ms)
 	av7.free()
+	fails = await _ay_flow_f1(fails) ## 【流程系统 F1】逻辑页原地改造+挂载UI+旧格式迁移
 	fails = await _ax_settings(fails) ## 【m200】窗口偏好勾选框+项目设置空页签根修
 	fails = await _aw_layout(fails) ## 【m199】布局整治回归面
 	if fails == 0:

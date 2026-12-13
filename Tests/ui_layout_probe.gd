@@ -17,7 +17,8 @@ var _dir := ""
 var _tag := "m199"
 
 func _ready() -> void:
-	_dir = OS.get_environment("TEMP").replace("\\", "/").rstrip("/") + "/thx_shots"
+	var env_dir := OS.get_environment("THX_LP_DIR").strip_edges()
+	_dir = ProjectSettings.globalize_path(env_dir) if env_dir != "" else (OS.get_environment("TEMP").replace("\\", "/").rstrip("/") + "/thx_shots")
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_tag = OS.get_environment("THX_LP_TAG")
 	if _tag == "":
