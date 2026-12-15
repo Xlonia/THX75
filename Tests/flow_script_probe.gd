@@ -224,5 +224,102 @@ func _ready() -> void:
 		"NG1d 旧格式文件（thx_flow_v1 无新字段）仍可读，缺省回落流程形")
 	for gg in [g, g2, g3]:
 		gg.queue_free()
+	## ========== FS10【流程 F2】作用范围分组／操作说明表／三处 scripts 列／旧格式转换 ==========
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://Tests/_tmp"))
+	var t10_p_seen := {}
+	var t10_p_total := 0
+	for t10_s0 in ["chara", "spell", "chapter", "level"]:
+		for t10_pg0 in PresetTriggers.groups(str(t10_s0)):
+			for t10_pn0 in (t10_pg0 as Array)[1]:
+				t10_p_total += 1
+				t10_p_seen[str(t10_pn0)] = PresetTriggers.has(str(t10_pn0))
+	_chk(t10_p_total == 32 and t10_p_seen.size() == 32 and not t10_p_seen.values().has(false),
+		"FS10a 角色/符卡/章节/关卡四范围的预设分组=32 个且不重复且全登记（实测 %d/%d）" % [t10_p_total, t10_p_seen.size()])
+	_chk(PresetTriggers.scope_of("spelltick") == "spell" and PresetTriggers.scope_of("spelltickc") == "chara"
+		and PresetTriggers.scope_of("l_ticker") == "chapter" and PresetTriggers.scope_of("g_next") == "level",
+		"FS10b 预设所属作用范围（符卡触发器/角色符卡触发器/独有/全局）")
+	var t10_fgp: Array = PresetTriggers.groups("field")
+	_chk(t10_fgp.size() == 2 and (t10_fgp[0] as Array)[1].size() == 3 and (t10_fgp[1] as Array)[1].size() == 13,
+		"FS10c 场地范围=进入/离开/在范围内 3 个+角色触发器 13 个")
+	var t10_o_seen := {}
+	var t10_o_total := 0
+	for t10_s1 in ["chara", "chapter", "level"]:
+		for t10_og0 in FlowSignature.groups(str(t10_s1)):
+			for t10_on0 in (t10_og0 as Array)[1]:
+				t10_o_total += 1
+				t10_o_seen[str(t10_on0)] = true
+	_chk(t10_o_total == OpLevels.LEVELS.size() and t10_o_seen.size() == OpLevels.LEVELS.size() and t10_o_seen.size() == 44,
+		"FS10d 角色/章节/关卡三范围的操作分组=%d 个且不重复（实测 %d/%d）" % [OpLevels.LEVELS.size(), t10_o_total, t10_o_seen.size()])
+	var t10_sp_ops: Array = []
+	for t10_sg0 in FlowSignature.groups("spell"):
+		t10_sp_ops.append_array((t10_sg0 as Array)[1])
+	_chk(t10_sp_ops.size() == 24 and str(t10_sp_ops[0]) == "svgresign" and t10_sp_ops.has("clean") and t10_sp_ops.has("toast"),
+		"FS10e 符卡范围=角色级 24 个（符卡的操作排前）")
+	var t10_f_has_lv := false
+	var t10_f_cnt := 0
+	for t10_fg0 in FlowSignature.groups("field"):
+		for t10_fo0 in (t10_fg0 as Array)[1]:
+			t10_f_cnt += 1
+			if OpLevels.level_of(str(t10_fo0)) == PresetTriggers.LV_LEVEL:
+				t10_f_has_lv = true
+	_chk(not t10_f_has_lv and t10_f_cnt == 29, "FS10f 场地范围=章节 5+角色 24，不含关卡操作（批复 4）")
+	var t10_doc_missing: Array = []
+	for t10_dn0 in OpLevels.names():
+		var t10_ddoc := FlowSignature.doc_of(str(t10_dn0))
+		if t10_ddoc.is_empty() or str(t10_ddoc.get("zh", "")).strip_edges() == "":
+			t10_doc_missing.append(str(t10_dn0))
+	_chk(t10_doc_missing.is_empty() and FlowSignature.OP_DOC.size() == OpLevels.LEVELS.size(),
+		"FS10g 每个操作都有说明（缺：%s；表 %d/%d）" % [str(t10_doc_missing), FlowSignature.OP_DOC.size(), OpLevels.LEVELS.size()])
+	_chk(FlowSignature.scope_of_op("svgresign") == "spell" and FlowSignature.scope_of_op("damage") == "chara"
+		and FlowSignature.scope_of_op("letenemy") == "chapter" and FlowSignature.scope_of_op("dialog") == "level",
+		"FS10h 操作所属作用范围")
+	var t10_legacy_txt := "spell_name,spellstart,spellfin,spelltick\nsp_a,\"[]\",,\"[]\"\n"
+	var t10_la: Array = SpellData.parse_csv(t10_legacy_txt)
+	_chk(t10_la.size() == 1 and str((t10_la[0] as SpellData).scripts) == "", "FS10i 旧四列 spell.csv 仍可读（scripts=空）")
+	var t10_spx := SpellData.new()
+	t10_spx.spell_name = "sp_x"
+	t10_spx.scripts = "a;b"
+	var t10_round_txt := SpellData.save_csv([t10_spx])
+	var t10_lb: Array = SpellData.parse_csv(t10_round_txt)
+	_chk(t10_round_txt.begins_with(SpellData.CSV_HEADER) and t10_lb.size() == 1 and (t10_lb[0] as SpellData).scripts_list() == PackedStringArray(["a", "b"]),
+		"FS10j spell.csv 五列往返保 scripts（头=%s）" % t10_round_txt.get_slice("\n", 0))
+	FieldRules.clear()
+	FieldRules.register({"id": "fsp_r", "tag": "t", "chara": true, "box": [0.0, 0.0, 10.0, 10.0], "scripts": "x;y"})
+	var t10_fr_path := "res://Tests/_tmp/fsp_field.csv"
+	var t10_fs_err := FieldRules.save_csv(t10_fr_path)
+	FieldRules.clear()
+	var t10_n_fr := FieldRules.load_csv(t10_fr_path)
+	var t10_got_rule := FieldRules.get_rule("fsp_r")
+	_chk(t10_fs_err == "" and t10_n_fr == 1 and str(t10_got_rule.get("scripts", "")) == "x;y" and FieldRules.rules_with_scripts().size() == 1,
+		"FS10k field_rules.csv 往返保 scripts（err=%s n=%d scripts=%s）" % [t10_fs_err, t10_n_fr, str(t10_got_rule.get("scripts", ""))])
+	FieldRules.clear()
+	FieldRules.load_csv(THXKit.kpath("res://addons/thx_gamekit/data/field_rules.csv"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(t10_fr_path))
+	var t10_ns: Dictionary = FlowScriptStore.nodes_from_steps([
+		{"op": "svgresign", "arg": "", "params": "序号=0"},
+		{"op": "clean", "arg": "", "params": "inspellrange"},
+		{"op": "inverse", "arg": "onami", "params": "radius(120)"}], "spellstart")
+	var t10_sc_ns: FlowScript = (FlowGraph.compile(t10_ns.get("nodes", []), "mig") as Dictionary).get("script")
+	_chk(t10_sc_ns != null and t10_sc_ns.trigger_preset == "spellstart" and t10_sc_ns.ops.size() == 3
+		and str(t10_sc_ns.ops[0]["args"][0]) == "0" and str(t10_sc_ns.ops[1]["args"][0]) == "inspellrange"
+		and str(t10_sc_ns.ops[2]["args"][0]) == "onami" and str(t10_sc_ns.ops[2]["args"][1]) == "radius(120)",
+		"FS10l 旧符卡三列步骤→脚本节点（kv 形参取右值·arg 空取 params）")
+	var t10_cfs: Array = CharFlowData.parse_gd("## THX CHARFLOW v1\n## @name: cf_a\n## @owner: Youshio\n## @trigger: dmapproach | dist:100 | sel:radius(60)\n## F inverse | sel:shape=circle,r=60 | ev:onami | every:30\n## F toast\n")
+	var t10_cfr: Dictionary = FlowScriptStore.from_char_flow(t10_cfs[0]) if t10_cfs.size() == 1 else {}
+	var t10_cfs2: FlowScript = t10_cfr.get("script")
+	_chk(t10_cfs2 != null and t10_cfs2.trigger_preset == "dmapproach" and str(t10_cfs2.trigger_params.get("距离数字", "")) == "100"
+		and t10_cfs2.ops.size() == 2 and str(t10_cfs2.ops[0]["op"]) == "inverse" and str(t10_cfs2.ops[0]["args"][0]) == "onami"
+		and str(t10_cfs2.ops[0]["args"][1]) == "radius(60)" and (t10_cfr.get("notes", PackedStringArray()) as PackedStringArray).size() == 1,
+		"FS10m CHARFLOW→脚本（dist/sel/ev 映射·every 记提示；实测 %s）" % str(t10_cfr))
+	var t10_cf_path := "res://Tests/_tmp/fsp_charflow.gd"
+	var t10_fl_b := CharFlowData.new()
+	t10_fl_b.flow_name = "cf_keep"
+	t10_fl_b.owner = "*"
+	t10_fl_b.trigger = "movetick"
+	var t10_rw_err := FlowScriptStore.rewrite_char_flow_file(t10_cf_path, {"cf_keep": t10_fl_b, "cf_a": t10_cfs[0]},
+		{"cf_keep": t10_cf_path, "cf_a": "gameAssetBase/progess.gd"})
+	var t10_cf_txt := FileAccess.get_file_as_string(t10_cf_path)
+	_chk(t10_rw_err == "" and t10_cf_txt.contains("cf_keep") and not t10_cf_txt.contains("cf_a"), "FS10n CHARFLOW 来源文件重写只留本文件的流程")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(t10_cf_path))
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)

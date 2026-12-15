@@ -70,7 +70,6 @@ func _ready() -> void:
 	_chk(FileAccess.file_exists(P), "WP1 偏好文件可写（user://thx_gamekit 首次运行自动建目录）")
 	w.size = Vector2i(1300, 720)
 	await get_tree().create_timer(0.9).timeout
-		str(_cls.EDITOR_PREFS_PATH) if false else "n/a"])
 	var p1: Dictionary = ed._load_editor_prefs()
 	var s1: Array = p1.get("win_size", [])
 	_chk(s1.size() == 2 and int(s1[0]) == 1300 and int(s1[1]) == 720,

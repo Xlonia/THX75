@@ -129,6 +129,327 @@ func _ay_flow_f1(fails: int) -> int:
 	print("AY_FLOW_OK")
 	return fails
 
+## 【流程系统 F2·作者 20261216】节点菜单窗口（作用范围下拉+带介绍的菜单）+角色/符卡/场地挂载区
+## +旧格式迁移（符卡三列/CHARFLOW）+改名/删除同步。全部用临时文件/临时 Characters.csv，零残留。
+func _az_flow_f2(fails: int) -> int:
+	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
+	var ed3: Control = cls.new()
+	var wrap7 := Control.new()
+	wrap7.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wrap7)
+	wrap7.add_child(ed3)
+	ed3.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await _aw_frames(4)
+	var tmp_dir := "res://Tests/_tmp"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(tmp_dir))
+	var created: PackedStringArray = PackedStringArray()
+	var tmp_files: PackedStringArray = PackedStringArray()
+	var spells_bak: Array = GameGlobals.editor_spells.duplicate()
+	var fr_bak: Array = ed3._fr_rows.duplicate(true)
+	var ov := CharaDB.CSV_OVERRIDE
+	var cf_bak: Dictionary = THXKit.char_flows.duplicate()
+	var cfs_bak: Dictionary = THXKit.char_flow_src.duplicate()
+	var mk := func(p_name: String, preset: String, op: String) -> void:
+		var sc := FlowScript.make(p_name, preset, {}, [{"op": op, "args": ["x"]}])
+		FlowScriptStore.write_graph(p_name, FlowGraph.nodes_from_script(sc))
+		created.append(p_name)
+	## AZ1 工具条：作用范围下拉（5 项）取代全量操作下拉
+	ed3._on_ws_selected("logic")
+	await _aw_frames(2)
+	if ed3._ng_scope_pick == null or ed3._ng_scope_pick.item_count != 5 or ed3.get("_ng_func_o") != null:
+		fails += 1
+		print("EC_FAIL: AZ1a 逻辑页工具条作用范围下拉异常（项数=%s 旧下拉=%s）" % [str(ed3._ng_scope_pick.item_count if ed3._ng_scope_pick != null else -1), str(ed3.get("_ng_func_o"))])
+	ed3._ng_set_scope("level")
+	if ed3._ng_scope != "level" or str(ed3._ng_scope_pick.get_item_metadata(ed3._ng_scope_pick.selected)) != "level":
+		fails += 1
+		print("EC_FAIL: AZ1b 作用范围下拉选中项未同步（scope=%s sel=%d）" % [ed3._ng_scope, ed3._ng_scope_pick.selected])
+	## AZ2 节点菜单窗口：按范围只列相关节点·窗口内切范围同步工具条·搜索·确认回调
+	var picked := [""]
+	ed3._ng_open_picker("func", "chapter", func(item: String): picked[0] = item)
+	await _aw_frames(2)
+	var pk: PopupPanel = null
+	for c in ed3.get_children():
+		if c is PopupPanel and str((c as PopupPanel).get_script().resource_path).ends_with("flow_node_picker.gd"):
+			pk = c
+	if pk == null:
+		fails += 1
+		print("EC_FAIL: AZ2a 节点菜单窗口未创建")
+	else:
+		var items: Array = pk._items
+		if items.size() != 5 or str(items[0]["name"]) != "letenemy" or str(items[0]["zh"]) == "":
+			fails += 1
+			print("EC_FAIL: AZ2b 章节范围菜单应=5 个章节操作且带含义（实测 %d）" % items.size())
+		pk._set_scope("level")
+		if pk._items.size() != 15 or ed3._ng_scope != "level":
+			fails += 1
+			print("EC_FAIL: AZ2c 窗口内切到关卡：应 15 个且工具条范围同步（实测 %d scope=%s）" % [pk._items.size(), ed3._ng_scope])
+		pk._set_scope("chara")
+		if pk._items.size() != 24:
+			fails += 1
+			print("EC_FAIL: AZ2d 角色范围应 24 个（实测 %d）" % pk._items.size())
+		pk._filter.text = "danmaku"
+		pk._rebuild()
+		if pk._items.size() != 2 or str(pk._items[0]["name"]) != "danmaku": ## danmaku+setdanmaku
+			fails += 1
+			print("EC_FAIL: AZ2e 搜索 danmaku 应剩 danmaku+setdanmaku 2 项（实测 %d）" % pk._items.size())
+		pk._confirm()
+		if picked[0] != "danmaku":
+			fails += 1
+			print("EC_FAIL: AZ2f 确认后回调应得 danmaku（实测 %s）" % picked[0])
+		## 触发器菜单：符卡范围=3 个；场地范围=进入/离开/在范围内+角色触发器
+		var picked_t := [""]
+		ed3._ng_open_picker("trig", "spell", func(item: String): picked_t[0] = item)
+		await _aw_frames(2)
+		var pkt: PopupPanel = null
+		for c2 in ed3.get_children():
+			if c2 is PopupPanel and c2 != pk and str((c2 as PopupPanel).get_script().resource_path).ends_with("flow_node_picker.gd"):
+				pkt = c2
+		if pkt == null or pkt._items.size() != 3:
+			fails += 1
+			print("EC_FAIL: AZ2g 触发器菜单符卡范围应=3（实测 %s）" % str(pkt._items.size() if pkt != null else -1))
+		else:
+			pkt._sel = 1
+			pkt._confirm()
+			if picked_t[0] != "spellstart":
+				fails += 1
+				print("EC_FAIL: AZ2h 触发器菜单第 2 项应=spellstart（实测 %s）" % picked_t[0])
+			picked_t[0] = ""
+			ed3._ng_open_picker("trig", "field", func(item: String): picked_t[0] = item)
+			await _aw_frames(2)
+			var pkf: PopupPanel = null
+			for c3 in ed3.get_children():
+				if c3 is PopupPanel and c3 != pk and c3 != pkt and str((c3 as PopupPanel).get_script().resource_path).ends_with("flow_node_picker.gd"):
+					pkf = c3
+			if pkf == null or pkf._items.size() != 16 or str(pkf._items[0]["name"]) != "l_starter":
+				fails += 1
+				print("EC_FAIL: AZ2i 触发器菜单场地范围应=3+13（实测 %s）" % str(pkf._items.size() if pkf != null else -1))
+	## AZ3 「+操作」经菜单窗口添加=自动接链尾；「+触发器」=改已有触发器预设
+	ed3._ng_demo()
+	await _aw_frames(1)
+	var n0: int = ed3._ng.nodes.size()
+	var tail: Dictionary = ed3._ng_chain_tail()
+	var picked3 := [""]
+	ed3._ng_open_picker("func", "chara", func(item: String): picked3[0] = item)
+	await _aw_frames(2)
+	var pk3: PopupPanel = null
+	for c4 in ed3.get_children():
+		if c4 is PopupPanel and str((c4 as PopupPanel).get_script().resource_path).ends_with("flow_node_picker.gd"):
+			pk3 = c4
+	if pk3 == null:
+		fails += 1
+		print("EC_FAIL: AZ3a 菜单窗口未创建")
+	else:
+		pk3._filter.text = "clean"
+		pk3._rebuild()
+		pk3._confirm()
+		ed3._ng_add_func_op(picked3[0])
+		await _aw_frames(1)
+		var newn: Dictionary = {}
+		for nn0 in ed3._ng.nodes:
+			if str((nn0 as Dictionary).get("func_op", "")) == "clean":
+				newn = nn0
+		if picked3[0] != "clean" or ed3._ng.nodes.size() != n0 + 1 or newn.is_empty() \
+				or str(((newn.get("params", []) as Array)[0] as Dictionary).get("from", "")) != str(tail["id"]):
+			fails += 1
+			print("EC_FAIL: AZ3b +操作应添加 clean 并接在链尾（picked=%s n=%d→%d）" % [picked3[0], n0, ed3._ng.nodes.size()])
+	var trig_id := ""
+	for nn1 in ed3._ng.nodes:
+		if str((nn1 as Dictionary).get("type", "")) == "trig":
+			trig_id = str((nn1 as Dictionary)["id"])
+	var picked4 := [""]
+	ed3._ng_open_picker("trig", "chapter", func(item: String): picked4[0] = item)
+	await _aw_frames(2)
+	var pk4: PopupPanel = null
+	for c5 in ed3.get_children():
+		if c5 is PopupPanel and c5 != pk3 and str((c5 as PopupPanel).get_script().resource_path).ends_with("flow_node_picker.gd"):
+			pk4 = c5
+	if pk4 == null:
+		fails += 1
+		print("EC_FAIL: AZ3c 触发器菜单窗口未创建")
+	else:
+		pk4._filter.text = "l_ticker"
+		pk4._rebuild()
+		pk4._confirm()
+		ed3._ng_pick_trig_add(picked4[0])
+		await _aw_frames(1)
+		if picked4[0] != "l_ticker" or FlowGraph.preset_of(ed3._ng.get_node_by_id(trig_id)) != "l_ticker" or ed3._ng.nodes.size() != n0 + 1:
+			fails += 1
+			print("EC_FAIL: AZ3d +触发器应改已有触发器预设为 l_ticker（picked=%s n=%d）" % [picked4[0], ed3._ng.nodes.size()])
+	## 节点内预设槽双击=同一菜单窗口（preset_pick_requested 接手）
+	ed3._ng.preset_pick_requested.emit(trig_id)
+	await _aw_frames(2)
+	var pk5: PopupPanel = null
+	for c6 in ed3.get_children():
+		if c6 is PopupPanel and c6 != pk3 and c6 != pk4 and str((c6 as PopupPanel).get_script().resource_path).ends_with("flow_node_picker.gd"):
+			pk5 = c6
+	if pk5 == null:
+		fails += 1
+		print("EC_FAIL: AZ3e 节点预设槽未接手到菜单窗口")
+	else:
+		pk5._filter.text = "l_finner"
+		pk5._rebuild()
+		pk5._confirm()
+		await _aw_frames(1)
+		if FlowGraph.preset_of(ed3._ng.get_node_by_id(trig_id)) != "l_finner":
+			fails += 1
+			print("EC_FAIL: AZ3f 节点预设槽经菜单窗口选 l_finner 未生效")
+	## AZ4 符卡挂载（_ms_mount）+ 等级门（关卡级脚本挂角色/符卡=拒绝）
+	mk.call("__ec_az_sp_start", "spellstart", "toast")
+	mk.call("__ec_az_lv", "g_starter", "toast")
+	var sp := SpellData.new()
+	sp.spell_name = "__ec_az_sp"
+	GameGlobals.editor_spells = [sp]
+	var get_c := func(): return sp.scripts_list()
+	var set_c := func(names): sp.scripts = FlowScriptStore.join_list(names); return ""
+	var e1: String = ed3._ms_mount("spell", "__ec_az_sp_start", get_c, set_c)
+	var e2: String = ed3._ms_mount("chara", "__ec_az_lv", get_c, set_c)
+	var e3: String = ed3._ms_mount("spell", "__ec_az_nope", get_c, set_c)
+	if e1 != "" or not sp.scripts_list().has("__ec_az_sp_start") or not e2.begins_with("拒绝挂载") or not e3.begins_with("无法挂载"):
+		fails += 1
+		print("EC_FAIL: AZ4 挂载/等级门异常 e1=%s e2=%s e3=%s" % [e1, e2, e3])
+	## 挂载区构件：行数随挂载；卸载回调清列表
+	var host := VBoxContainer.new()
+	wrap7.add_child(host)
+	var sec: Control = ed3._build_mount_section("spell", get_c, set_c)
+	host.add_child(sec)
+	await _aw_frames(1)
+	var rows_box: VBoxContainer = sec.get_child(2)
+	if rows_box.get_child_count() != 1 or not str((rows_box.get_child(0).get_child(0).get_child(0) as Label).text).begins_with("__ec_az_sp_start"):
+		fails += 1
+		print("EC_FAIL: AZ4b 挂载区应显示 1 行已挂脚本（实测 %d）" % rows_box.get_child_count())
+	(rows_box.get_child(0).get_child(0).get_child(2) as Button).pressed.emit() ## 「−」卸载
+	await _aw_frames(1)
+	if not sp.scripts_list().is_empty():
+		fails += 1
+		print("EC_FAIL: AZ4c 卸载后符卡仍挂载 %s" % str(sp.scripts))
+	ed3._ms_mount("spell", "__ec_az_sp_start", get_c, set_c)
+	## AZ5 改名/删除同步符卡引用
+	ed3._ng_load_script("__ec_az_sp_start")
+	await _aw_frames(1)
+	var er: String = ed3._ng_rename_script_apply("__ec_az_sp_start", "__ec_az_sp_start2")
+	created.append("__ec_az_sp_start2")
+	if er != "" or not sp.scripts_list().has("__ec_az_sp_start2") or not FlowScriptStore.exists("__ec_az_sp_start2"):
+		fails += 1
+		print("EC_FAIL: AZ5a 改名未同步符卡引用 err=%s scripts=%s" % [er, sp.scripts])
+	if not ed3._ng_delete_script_apply("__ec_az_sp_start2") or sp.scripts_list().has("__ec_az_sp_start2"):
+		fails += 1
+		print("EC_FAIL: AZ5b 删除未自动卸载符卡引用")
+	## AZ6 角色挂载（临时 Characters.csv）：挂载即写回+表头自愈补 scripts 列+反查+改名同步
+	var tmp_csv := tmp_dir + "/az_chara.csv"
+	var fc := FileAccess.open(tmp_csv, FileAccess.WRITE)
+	fc.store_string("Name,NameZH\nAzA,测试甲\nAzB,测试乙\n")
+	fc.close()
+	tmp_files.append(tmp_csv)
+	CharaDB.CSV_OVERRIDE = tmp_csv
+	mk.call("__ec_az_chara", "spellstart", "toast")
+	var get_a := func(): return FlowScriptStore.parse_list(str(CharaDB.get_by_name("AzA").get("scripts", "")))
+	var set_a := func(names):
+		var r2 := CharaDB.get_by_name("AzA")
+		r2["scripts"] = FlowScriptStore.join_list(names)
+		return "" if CharaDB.save_row("AzA", r2) else "写回失败"
+	var e6: String = ed3._ms_mount("chara", "__ec_az_chara", get_a, set_a)
+	var hdr := FileAccess.get_file_as_string(tmp_csv).get_slice("\n", 0)
+	if e6 != "" or str(CharaDB.get_by_name("AzA").get("scripts", "")) != "__ec_az_chara" or not hdr.ends_with(",scripts") \
+			or FlowScriptStore.charas_mounting("__ec_az_chara") != PackedStringArray(["AzA"]):
+		fails += 1
+		print("EC_FAIL: AZ6a 角色挂载未写回/未补列/反查错 e=%s hdr=%s who=%s" % [e6, hdr, str(FlowScriptStore.charas_mounting("__ec_az_chara"))])
+	ed3._ng_load_script("__ec_az_chara")
+	await _aw_frames(1)
+	var ref_txt := ""
+	for lb0 in ed3._ng_check_box.get_children():
+		if lb0 is Label and str((lb0 as Label).text).begins_with("已挂载："):
+			ref_txt = str((lb0 as Label).text)
+	if not ref_txt.contains("角色:AzA"):
+		fails += 1
+		print("EC_FAIL: AZ6b 逻辑页右坞「已挂载」未反查到角色：%s" % ref_txt)
+	var er6: String = ed3._ng_rename_script_apply("__ec_az_chara", "__ec_az_chara2")
+	created.append("__ec_az_chara2")
+	if er6 != "" or str(CharaDB.get_by_name("AzA").get("scripts", "")) != "__ec_az_chara2":
+		fails += 1
+		print("EC_FAIL: AZ6c 改名未同步 characters.csv err=%s scripts=%s" % [er6, str(CharaDB.get_by_name("AzA").get("scripts", ""))])
+	if not ed3._ng_delete_script_apply("__ec_az_chara2") or str(CharaDB.get_by_name("AzA").get("scripts", "")) != "":
+		fails += 1
+		print("EC_FAIL: AZ6d 删除未卸载角色引用")
+	## AZ7 符卡旧格式三列一键迁移
+	sp.scripts = ""
+	sp.steps_start = [{"op": "svgresign", "arg": "", "params": "序号=0"}]
+	sp.steps_tick = [{"op": "clean", "arg": "", "params": "inspellrange"}]
+	sp.steps_fin = []
+	var r7: Dictionary = ed3._spell_migrate_legacy(sp)
+	for cn0 in ["__ec_az_sp_start", "__ec_az_sp_tick"]:
+		created.append(str(cn0))
+	var g7 := FlowScriptStore.read_graph("__ec_az_sp_start")
+	var sc7: FlowScript = g7.get("script")
+	if int(r7.get("created", 0)) != 2 or not sp.steps_start.is_empty() or not sp.steps_tick.is_empty() \
+			or sp.scripts_list().size() != 2 or sc7 == null or sc7.trigger_preset != "spellstart" \
+			or sc7.ops.size() != 1 or str(sc7.ops[0]["op"]) != "svgresign" or str(sc7.ops[0]["args"][0]) != "0":
+		fails += 1
+		print("EC_FAIL: AZ7 符卡旧格式迁移结果不符 r=%s scripts=%s" % [str(r7), sp.scripts])
+	## AZ8 CHARFLOW 旧格式一键迁移：生成脚本+挂角色+移出注册表+重写来源文件
+	var cf_path := tmp_dir + "/az_charflow.gd"
+	var cf_txt := "## THX CHARFLOW v1\n## @name: az_cf\n## @owner: AzA\n## @trigger: movestart\n## F toast\n"
+	var fcf := FileAccess.open(cf_path, FileAccess.WRITE)
+	fcf.store_string(cf_txt)
+	fcf.close()
+	tmp_files.append(cf_path)
+	for fl0 in CharFlowData.parse_gd(cf_txt):
+		THXKit.char_flows[fl0.flow_name] = fl0
+		THXKit.char_flow_src[fl0.flow_name] = cf_path
+	created.append("az_cf")
+	var r8: Dictionary = ed3._charflow_migrate("AzA")
+	var r8_txt := FileAccess.get_file_as_string(cf_path)
+	if not bool(r8.get("ok", false)) or int(r8.get("created", 0)) != 1 or not FlowScriptStore.exists("az_cf") \
+			or not str(CharaDB.get_by_name("AzA").get("scripts", "")).contains("az_cf") \
+			or THXKit.char_flows.has("az_cf") or r8_txt.contains("az_cf"):
+		fails += 1
+		print("EC_FAIL: AZ8 CHARFLOW 迁移结果不符 r=%s msg=%s file=%s" % [str(r8.get("created", -1)), str(r8.get("msg", "")), r8_txt])
+	## AZ9 场地挂载区（工作副本行；不落盘）+ 反查
+	mk.call("__ec_az_field", "l_starter", "toast")
+	ed3._fr_rows = [{"id": "az_r1", "tag": "t", "chara": "1", "danmaku": "0", "box": "0,0,10,10", "sattle": "",
+		"mutual": "", "require": "", "ops": "", "multi": "", "overwrite": "", "scripts": ""}]
+	ed3._fc_sel = 0
+	var get_f := func():
+		if ed3._fc_sel < 0 or ed3._fc_sel >= ed3._fr_rows.size():
+			return PackedStringArray()
+		return FlowScriptStore.parse_list(str((ed3._fr_rows[ed3._fc_sel] as Dictionary).get("scripts", "")))
+	var set_f := func(names):
+		(ed3._fr_rows[ed3._fc_sel] as Dictionary)["scripts"] = FlowScriptStore.join_list(names)
+		return ""
+	var e9: String = ed3._ms_mount("field", "__ec_az_field", get_f, set_f)
+	var e9b: String = ed3._ms_mount("field", "__ec_az_lv", get_f, set_f)
+	if e9 != "" or not (get_f.call() as PackedStringArray).has("__ec_az_field") or not e9b.begins_with("拒绝挂载") \
+			or FlowScriptStore.field_mounting_rows("__ec_az_field", ed3._fr_rows) != PackedStringArray(["az_r1"]):
+		fails += 1
+		print("EC_FAIL: AZ9 场地挂载/等级门/反查异常 e=%s e2=%s" % [e9, e9b])
+	ed3._ng_load_script("__ec_az_field")
+	await _aw_frames(1)
+	var ref_txt2 := ""
+	for lb1 in ed3._ng_check_box.get_children():
+		if lb1 is Label and str((lb1 as Label).text).begins_with("已挂载："):
+			ref_txt2 = str((lb1 as Label).text)
+	if not ref_txt2.contains("场地:az_r1"):
+		fails += 1
+		print("EC_FAIL: AZ9b 逻辑页右坞「已挂载」未反查到场地：%s" % ref_txt2)
+	## 范围下拉默认值跟随脚本（场地挂载的 l_starter 脚本→范围=场地）
+	if ed3._ng_scope_default() != "field":
+		fails += 1
+		print("EC_FAIL: AZ9c 范围默认值应跟随挂载处=field（实测 %s）" % ed3._ng_scope_default())
+	## 清理（零残留）
+	for fn in created:
+		if FlowScriptStore.exists(fn):
+			FlowScriptStore.delete(fn)
+	for tf in tmp_files:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tf))
+	GameGlobals.editor_spells = spells_bak
+	CharaDB.CSV_OVERRIDE = ov
+	THXKit.char_flows = cf_bak
+	THXKit.char_flow_src = cfs_bak
+	ed3._fr_rows = fr_bak
+	wrap7.queue_free()
+	await _aw_frames(1)
+	print("AZ_FLOW2_OK")
+	return fails
+
 ## 【m200 作者裁定③】窗口偏好两勾选框（默认关·互斥）+项目设置「设置」「探针」空页签根修
 func _ax_settings(fails: int) -> int:
 	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
@@ -1875,6 +2196,7 @@ func _ready() -> void:
 		print("AV7_PERF=%.2fms/帧" % dt_ms)
 	av7.free()
 	fails = await _ay_flow_f1(fails) ## 【流程系统 F1】逻辑页原地改造+挂载UI+旧格式迁移
+	fails = await _az_flow_f2(fails) ## 【流程系统 F2】节点菜单窗口（作用范围）+角色/符卡/场地挂载+旧格式迁移
 	fails = await _ax_settings(fails) ## 【m200】窗口偏好勾选框+项目设置空页签根修
 	fails = await _aw_layout(fails) ## 【m199】布局整治回归面
 	if fails == 0:
