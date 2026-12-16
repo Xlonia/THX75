@@ -7,16 +7,21 @@ extends Node
 ## 截：f2a 逻辑页工具条（范围下拉）｜f2b 操作菜单窗口（角色范围·选中 danmaku 看介绍）
 ##     f2c 触发器菜单窗口（章节范围）｜f2d 符卡页挂载区+旧格式只读+迁移钮
 ##     f2e 角色属性页右坞挂载区｜f2f 场地画布页右坞挂载区
+## 【流程 F3 m205】f3a 代码块（如果{toast;循环{print}}否则{print}→bomb·选中块=右坞检查器）
+##     f3b 拖放落点高亮（琥珀框+插入位）｜f3c 加高窗看完整嵌套块｜f3d 节点菜单窗口的「代码块」组
+## 【m205 探针隔离】种子脚本写进 Tests/_tmp/f2ui_scripts 沙箱（FlowScriptStore.dir_override）。
 ## =============================================================
 var _ed: Control = null
 var _dir := ""
 var _tag := "m203"
 const TMP_DIR := "res://Tests/_tmp"
+const SANDBOX := "Tests/_tmp/f2ui_scripts"
 var _created: PackedStringArray = PackedStringArray()
 var _tmp_files: PackedStringArray = PackedStringArray()
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_DIR))
+	FlowScriptStore.dir_override = SANDBOX
 	var env_dir := OS.get_environment("THX_LP_DIR").strip_edges()
 	_dir = ProjectSettings.globalize_path(env_dir if env_dir != "" else "res://Tests/_shots")
 	DirAccess.make_dir_recursive_absolute(_dir)
@@ -71,6 +76,72 @@ func _ready() -> void:
 	_ed._ng.queue_redraw()
 	_geom("logic")
 	await _shot("f2a_logic_toolbar")
+	## —— f3a 【流程 F3】代码块（如果/循环——顶部开口）：触发器→如果{toast;循环{print}}否则{print}→bomb ——
+	var sc3 := FlowScript.make("f3_demo", "l_threshold", {"条件": "chaptertime>=60"}, [
+		FlowScript.make_block("if", ["hp<50"], [
+			{"op": "toast", "args": ["低血量"]},
+			FlowScript.make_block("for", ["3"], [{"op": "print", "args": ["i"]}])],
+			[{"op": "print", "args": ["满血"]}]),
+		{"op": "bomb", "args": ["1"]}])
+	var ns3: Array = FlowGraph.nodes_from_script(sc3)
+	var ng3: Control = _ed._ng
+	ng3.set_nodes(ns3)
+	var blk3: Dictionary = {} ## 外层「如果」块（接续自触发器——嵌套的循环块不是它）
+	var for3: Dictionary = {}
+	var bomb3: Dictionary = {}
+	var trig3: Dictionary = ns3[0]
+	for n3 in ng3.nodes:
+		if FlowGraph.is_block_node(n3):
+			if str(((n3 as Dictionary)["params"][0] as Dictionary).get("from", "")) == str(trig3["id"]):
+				blk3 = n3
+			else:
+				for3 = n3
+		elif str((n3 as Dictionary).get("func_op", "")) == "bomb":
+			bomb3 = n3
+	trig3["pos"] = Vector2(2, 10)
+	blk3["pos"] = Vector2(290, 10)
+	FlowGraph.block_layout(ng3.nodes, blk3)
+	bomb3["pos"] = Vector2(290.0 + FlowGraph.node_w(blk3, ng3.nodes) + 37.0, 10)
+	ng3.sel_id = str(blk3["id"])
+	ng3.selection_changed.emit(blk3)
+	_ed._ng_on_graph_changed()
+	_geom("f3")
+	var rs3: Dictionary = FlowGraph.block_rects(ng3.nodes, blk3)
+	print("F3UI_GEOM graph=%s block_frame=%s open=%s regions=%s bomb=%s" % [str(ng3.size), str(rs3["frame"]), str(rs3["open"]), str([rs3["body"], rs3["else"]]), str(bomb3["pos"])])
+	await _shot("f3a_block_if_for")
+	## —— f3b 拖放落点高亮：拖「满血」节点悬在「则」区域（琥珀框+插入位横线+顶部开口高亮）——
+	var else3: Array = FlowGraph.block_members(ng3.nodes, str(blk3["id"]), FlowGraph.PORT_ELSE)
+	if not else3.is_empty():
+		ng3._drag_node = str((else3[0] as Dictionary)["id"])
+		ng3._drag_moved = true
+		ng3._drop_at = (blk3["pos"] as Vector2) + Vector2(200.0, 150.0)
+		ng3._drop_target = FlowGraph.block_drop_target(ng3.nodes, ng3._drop_at, ng3._drag_node)
+		ng3.queue_redraw()
+		await _shot("f3b_block_drop_hint")
+		print("F3UI_DROP %s" % str(ng3._drop_target.get("port", "")) + " idx=" + str(ng3._drop_target.get("index", -1)))
+		ng3._drag_node = ""
+		ng3._drop_target = {}
+		ng3.queue_redraw()
+	## —— f3c 加高窗：看完整的嵌套块（默认窗 648 高放不下时向下裁切属正常）——
+	get_window().size = Vector2i(1152, 900)
+	await _frames(5)
+	_geom("f3c")
+	await _shot("f3c_block_tall")
+	get_window().size = Vector2i(1152, 648)
+	await _frames(5)
+	## —— f3d 节点菜单窗口（章节范围）的「代码块」组：选 for 看介绍 ——
+	_ed._ng_open_picker("func", "chapter", func(_i: String): pass)
+	await _frames(3)
+	var pk3 := _last_picker()
+	if pk3 != null:
+		for i in pk3._items.size():
+			if str(pk3._items[i]["name"]) == "for":
+				pk3._sel = i
+		pk3._show_detail()
+		if pk3._sel >= 0 and pk3._sel < pk3._rows.size():
+			pk3._list_sv.ensure_control_visible(pk3._rows[pk3._sel])
+		await _frames(3)
+	await _shot_inline(pk3, "f3d_picker_blocks")
 	## —— f2b 操作菜单窗口（角色范围·选中 danmaku）——
 	_ed._ng_open_picker("func", "chara", func(_i: String): pass)
 	await _frames(3)
@@ -144,6 +215,8 @@ func _ready() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tf))
 	GameGlobals.editor_spells = spells_bak
 	CharaDB.CSV_OVERRIDE = ""
+	FlowScriptStore.dir_override = ""
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://" + SANDBOX))
 	print("F2UI_DONE dir=%s" % _dir)
 	get_tree().quit(0)
 
@@ -205,9 +278,11 @@ func _geom(label: String) -> void:
 	var ng: Control = _ed._ng
 	var rd: Control = _ed._shell_v2.right_dock()
 	var bc: Control = _ed._shell_v2.bottom_dock()
-	var tb: Control = ng.get_parent().get_child(1)
-	print("F2UI_GEOM %s win=%s graph=%s toolbar2=%s min=%s right_dock_w=%.0f bottom_dock_h=%.0f" % [
-		label, str(get_window().size), str(ng.size), str(tb.size), str(tb.get_combined_minimum_size()), rd.size.x, bc.size.y])
+	var tb: Control = ng.get_parent().get_child(1) if not (ng.get_parent() is ScrollContainer) else ng.get_parent().get_parent().get_child(1)
+	var sv: ScrollContainer = ng.get_parent() if ng.get_parent() is ScrollContainer else null
+	print("F2UI_GEOM %s win=%s graph=%s toolbar2=%s min=%s right_dock_w=%.0f bottom_dock_h=%.0f scroll=%s hmax=%d vmax=%d" % [
+		label, str(get_window().size), str(ng.size), str(tb.size), str(tb.get_combined_minimum_size()), rd.size.x, bc.size.y,
+		str(sv.size) if sv != null else "无", sv.get_h_scroll_bar().max_value if sv != null else 0, sv.get_v_scroll_bar().max_value if sv != null else 0])
 
 func _shot(label: String) -> void:
 	await RenderingServer.frame_post_draw

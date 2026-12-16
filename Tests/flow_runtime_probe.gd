@@ -5,10 +5,14 @@ extends Node
 ##   图↔脚本编译往返与结构错（批复 8/10）／脚本文件库／ChapterFlow 挂载脚本运行时
 ##   （章节挂载+关卡挂载·预览与实机同一内核）／旧格式迁移口径／CSV 保盘上其它列。
 ## 跑法：Godot_console.exe --headless --path . res://Tests/flow_runtime_probe.tscn
-## 自清理：探针脚本文件（gameAssetBase/scripts/__probe_*）跑完即删。
+## 自清理：探针脚本文件（__probe_*）跑完即删。
+## 【m205】探针脚本目录重定向到 Tests/_tmp/frp_scripts（FlowScriptStore.dir_override——
+## 不写作者真实的 gameAssetBase/scripts）；FR10=流程 F3：代码块运行时接口
+## （script_runner／文本回退）+ 关卡状态 LevelState + 条件求值/循环变量代入。
 ## =============================================================
 var _fails: PackedStringArray = []
 var _log: Array = []          ## op_requested 记录 [op 文本, where]
+const SANDBOX := "Tests/_tmp/frp_scripts"
 
 func _chk(cond: bool, msg: String) -> void:
 	print("FRP %s %s" % ["OK  " if cond else "FAIL", msg])
@@ -66,6 +70,7 @@ func _cleanup() -> void:
 
 func _ready() -> void:
 	await get_tree().process_frame
+	FlowScriptStore.dir_override = SANDBOX ## 【m205 探针隔离】临时脚本写进 Tests/_tmp 沙箱
 	_cleanup()
 	## —— FR1 预设表（批复 5：g_ 前缀=关卡触发·l_ 前缀=本章节）——
 	var names: Array = PresetTriggers.names()
@@ -294,6 +299,81 @@ func _ready() -> void:
 	_chk(tr.size() == 1 and str(tr[0]["type"]) == "threshold" and str(tr[0]["cond"]) == "chaptertime>=60"
 			and str(tr[0]["script"]) == "toast(到位)",
 		"FR9 旧格式两段式解析不变（迁移输入）")
+	## =============================================================
+	## FR10 【流程 F3】代码块运行时接口（script_runner／文本回退）+ 关卡状态 LevelState
+	##     + 条件求值 / 循环变量代入 + 探针脚本沙箱
+	## =============================================================
+	_chk(FlowGraph.eval_cond("", {}) and FlowGraph.eval_cond("hp<50", {"hp": 30.0}) and not FlowGraph.eval_cond("hp<50", {"hp": 80.0})
+			and FlowGraph.eval_cond("i>=2", {"i": 2.0}) and not FlowGraph.eval_cond("i>=2", {"i": 1.0})
+			and FlowGraph.eval_cond("chaptertime>=60", {"chaptertime": 60.0}) and not FlowGraph.eval_cond("hp<<", {"hp": 1.0})
+			and FlowGraph.eval_cond("hp>=50&&hp<100", {"hp": 75.0}) and not FlowGraph.eval_cond("life>=1", {}),
+		"FR10 条件求值：留空=真／比较／循环变量 i／组合／编译失败=假／缺变量=假")
+	_chk(FlowGraph.subst_loop_var(["i*10", "i", "hi", "3", " i "], 2) == ["i*10", "2", "hi", "3", "2"]
+			and FlowGraph.subst_loop_var(["i"], -1) == ["i"],
+		"FR10a 循环变量代入：形参整格写 i 才代入（i*10/hi 原样不半替换；非计次循环=原样）")
+	BehaviorScore.clear()
+	BehaviorScore._scores.clear()
+	BehaviorScore._display.clear()
+	LevelState.start_lives = 2
+	LevelState.reset()
+	var ls_ok := LevelState.lives == 2 and LevelState.score == 0
+	LevelState.extend(1)
+	ls_ok = ls_ok and LevelState.lives == 3 and BehaviorScore.read("extend") == 1
+	LevelState.extend(-5)
+	ls_ok = ls_ok and LevelState.lives == 3 ## 负数不减
+	LevelState.miss()
+	LevelState.miss()
+	LevelState.miss()
+	LevelState.miss()
+	ls_ok = ls_ok and LevelState.lives == 0 and BehaviorScore.read("miss") == 4 ## 残机钳到 0
+	LevelState.add_bonus(50)
+	LevelState.apply("bonus", ["7"])
+	LevelState.apply("graze", [])
+	_chk(ls_ok and LevelState.score == 57 and BehaviorScore.read("bonus") == 2 and BehaviorScore.read("graze") == 1
+			and not LevelState.apply("nope", []) and LevelState.arg_int(["x"], 0, 3) == 3 and LevelState.arg_int(["2.9"], 0, 3) == 2,
+		"FR10b 关卡状态 LevelState：extend +1／负数无效／miss −1 且钳到 0／bonus 累分／行为检测同步（lives=%d score=%d）" % [LevelState.lives, LevelState.score])
+	_chk(FlowScriptStore.path_of("__probe_x").begins_with(SANDBOX + "/"),
+		"FR10c 探针脚本落在 Tests/_tmp 沙箱（实测 %s）" % FlowScriptStore.path_of("__probe_x"))
+	BehaviorScore.clear()
+	BehaviorScore._scores.clear()
+	BehaviorScore._display.clear()
+	LevelState.reset()
+	_write_script("__probe_blk", "l_starter", {}, [
+		FlowScript.make_block("if", ["extend>=1"], [{"op": "toast", "args": ["块内"]}]),
+		{"op": "toast", "args": ["块外"]}])
+	_write_script("__probe_ext", "l_threshold", {"条件": "extend>=1"}, [{"op": "toast", "args": ["加了残机"]}])
+	var fl5 := _mkflow()
+	_log.clear()
+	fl5.start_rows([_row("q", 1, {"scripts": "__probe_blk;__probe_ext"})])
+	fl5.tick()
+	fl5.tick()
+	_chk(_ops("script:__probe_blk:starter") == PackedStringArray(["toast(块外)"]) and _count("script:__probe_ext:") == 0
+			and float(fl5._cond_vals({})["life"]) == 2.0 and float(fl5._cond_vals({})["extend"]) == 0.0,
+		"FR10d 无 script_runner=文本回退：块外操作照发、块内操作不发；条件语境含 life/extend（实测 %s）" % str(_ops("script:__probe_blk:")))
+	LevelState.extend(1)
+	fl5.tick()
+	_chk(_count("script:__probe_ext:threshold") == 1, "FR10e 阈值条件可读关卡状态（extend>=1 到达一次；实测 %d）" % _count("script:__probe_ext:threshold"))
+	fl5.queue_free()
+	var runs: Array = []
+	var fl6 := _mkflow()
+	fl6.script_runner = func(sc: FlowScript, fire: String, where: String, _mem: Dictionary): runs.append([sc.script_name, fire, where, sc.op_count()])
+	fl6.start_rows([_row("q", 1, {"scripts": "__probe_blk"})])
+	_log.clear()
+	fl6.tick()
+	fl6.tick()
+	fl6.queue_free()
+	_chk(runs.size() == 1 and str(runs[0][0]) == "__probe_blk" and str(runs[0][1]) == "starter"
+			and str(runs[0][2]) == "script:__probe_blk:starter" and int(runs[0][3]) == 3 and _log.is_empty(),
+		"FR10f script_runner 接口：宿主拿到结构化脚本（含代码块·操作节点计 3）、不再发文本 op_requested（实测 %s）" % str(runs))
+	LevelState.start_lives = 0
+	LevelState.reset()
 	_cleanup()
+	FlowScriptStore.dir_override = ""
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://" + SANDBOX))
+	var leaked := PackedStringArray()
+	for lf in ContentFS.list_dir(FlowScriptStore.DIR):
+		if str(lf).begins_with("__probe_") or str(lf).begins_with("fm_"):
+			leaked.append(str(lf))
+	_chk(leaked.is_empty(), "FR10g 作者真实脚本目录无探针残留（实测 %s）" % ("/".join(leaked) if not leaked.is_empty() else "无"))
 	print("FLOWRUNTIME_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)

@@ -243,25 +243,30 @@ func _ready() -> void:
 		"FS10c 场地范围=进入/离开/在范围内 3 个+角色触发器 13 个")
 	var t10_o_seen := {}
 	var t10_o_total := 0
+	var t10_blk_scopes: Array = [] ## 【流程 F3】代码块分组出现在哪些范围
 	for t10_s1 in ["chara", "chapter", "level"]:
 		for t10_og0 in FlowSignature.groups(str(t10_s1)):
 			for t10_on0 in (t10_og0 as Array)[1]:
+				if str(t10_on0) in FlowSignature.BLOCK_OPS:
+					if not t10_blk_scopes.has(str(t10_s1)):
+						t10_blk_scopes.append(str(t10_s1))
+					continue
 				t10_o_total += 1
 				t10_o_seen[str(t10_on0)] = true
-	_chk(t10_o_total == OpLevels.LEVELS.size() and t10_o_seen.size() == OpLevels.LEVELS.size() and t10_o_seen.size() == 44,
-		"FS10d 角色/章节/关卡三范围的操作分组=%d 个且不重复（实测 %d/%d）" % [OpLevels.LEVELS.size(), t10_o_total, t10_o_seen.size()])
-	var t10_sp_ops: Array = []
-	for t10_sg0 in FlowSignature.groups("spell"):
-		t10_sp_ops.append_array((t10_sg0 as Array)[1])
+	var t10_lv_non_blk: Array = OpLevels.names().filter(func(x): return not FlowSignature.BLOCK_OPS.has(str(x)))
+	_chk(t10_o_total == 44 and t10_o_seen.size() == 44 and t10_lv_non_blk.size() == 44,
+		"FS10d 角色/章节/关卡三范围的操作分组（不含代码块）=44 个且不重复（实测 %d/%d/%d）" % [t10_lv_non_blk.size(), t10_o_total, t10_o_seen.size()])
+	_chk(t10_blk_scopes.size() == 3 and t10_blk_scopes == (["chara", "chapter", "level"] as Array),
+		"FS10d2 代码块分组（if/for）出现在全部三个范围的操作菜单里（实测 %s）" % str(t10_blk_scopes))
+	var t10_sp_ops: Array = FlowSignature.op_names("spell")
 	_chk(t10_sp_ops.size() == 24 and str(t10_sp_ops[0]) == "svgresign" and t10_sp_ops.has("clean") and t10_sp_ops.has("toast"),
 		"FS10e 符卡范围=角色级 24 个（符卡的操作排前）")
 	var t10_f_has_lv := false
 	var t10_f_cnt := 0
-	for t10_fg0 in FlowSignature.groups("field"):
-		for t10_fo0 in (t10_fg0 as Array)[1]:
-			t10_f_cnt += 1
-			if OpLevels.level_of(str(t10_fo0)) == PresetTriggers.LV_LEVEL:
-				t10_f_has_lv = true
+	for t10_fo0 in FlowSignature.op_names("field"):
+		t10_f_cnt += 1
+		if OpLevels.level_of(str(t10_fo0)) == PresetTriggers.LV_LEVEL:
+			t10_f_has_lv = true
 	_chk(not t10_f_has_lv and t10_f_cnt == 29, "FS10f 场地范围=章节 5+角色 24，不含关卡操作（批复 4）")
 	var t10_doc_missing: Array = []
 	for t10_dn0 in OpLevels.names():
@@ -321,5 +326,240 @@ func _ready() -> void:
 	var t10_cf_txt := FileAccess.get_file_as_string(t10_cf_path)
 	_chk(t10_rw_err == "" and t10_cf_txt.contains("cf_keep") and not t10_cf_txt.contains("cf_a"), "FS10n CHARFLOW 来源文件重写只留本文件的流程")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(t10_cf_path))
+	## ========== FS11【流程 F3】代码块（if/for 顶部开口）+ 关卡操作形参登记 ==========
+	_chk(FlowSignature.has_signature("graze") and FlowSignature.params_of("graze").size() == 1
+		and FlowSignature.params_of("miss").is_empty() and FlowSignature.params_of("dialog").size() == 2
+		and FlowSignature.params_of("settempo").size() == 4,
+		"FS11a 关卡操作按策划案形参登记（graze 1／miss 0／dialog 2／settempo 4）")
+	var t11_nosig: Array = []
+	for t11_op0 in FlowSignature.op_names("level"):
+		if not FlowSignature.has_signature(str(t11_op0)):
+			t11_nosig.append(str(t11_op0))
+	_chk(t11_nosig.is_empty() and FlowSignature.op_names("level").size() == 15, "FS11b 关卡操作 15 个全部有形参表（缺：%s）" % str(t11_nosig))
+	_chk(FlowSignature.dtype_of(FlowSignature.params_of("if")[0]) == "prop" and str(FlowSignature.params_of("if")[0].get("name", "")) == "条件"
+		and str(FlowSignature.params_of("for")[0].get("name", "")) == "遍历",
+		"FS11c 代码块形参：if=条件（命题·三角）／for=遍历")
+	_chk(OpLevels.is_registered("if") and OpLevels.is_registered("for") and OpLevels.level_of("if") == PresetTriggers.LV_CHARA
+		and OpLevels.level_of("for") == PresetTriggers.LV_CHARA and not FlowSignature.doc_of("if").is_empty()
+		and str(FlowSignature.doc_of("if").get("src", "")).contains("顶部开口"),
+		"FS11d 代码块登记等级（角色级）与说明（出处=作者批复顶部开口）")
+	var t11_blk := FlowScript.make_block("if", ["hp<50"], [{"op": "toast", "args": ["低血量"]},
+		FlowScript.make_block("for", ["enemies()"], [{"op": "damage", "args": ["", "1"]}])],
+		[{"op": "print", "args": ["满血"]}])
+	var t11_sc := FlowScript.make("t11", "movetick", {}, [t11_blk, {"op": "bomb", "args": ["1"]}])
+	var t11_back := FlowScript.from_dict(JSON.parse_string(JSON.stringify(t11_sc.to_dict())))
+	_chk(t11_back.to_dict() == t11_sc.to_dict() and t11_sc.op_count() == 6 and t11_back.op_count() == 6,
+		"FS11e 代码块 to_dict→JSON→from_dict 往返不变（节点数 6：if+toast+for+damage+print+bomb）")
+	_chk(t11_sc.op_text(0) == "if(hp<50){toast(低血量);for(enemies()){damage(,1)}}else{print(满血)}"
+		and t11_sc.op_text(1) == "bomb(1)" and t11_sc.op_step(0).is_empty(),
+		"FS11f 代码块伪文本（编译预览用）与步骤形态（代码块=空）——实测 %s" % t11_sc.op_text(0))
+	var t11_lv := FlowScript.make("t11lv", "", {}, [FlowScript.make_block("for", ["3"], [
+		{"op": "dialog", "args": ["d", "t"]}, FlowScript.make_block("if", ["1"], [], [{"op": "bonus", "args": ["100"]}])])])
+	var t11_v := t11_lv.level_violations("field")
+	_chk(t11_lv.op_level_max() == PresetTriggers.LV_LEVEL and t11_lv.allowed_mounts() == (["chapter", "level"] as Array)
+		and t11_lv.level_violations("chara").size() == 2 and t11_v.size() == 2
+		and str(t11_v[0]).contains("代码块 1「循环」内 操作节点 1「dialog」（关卡级）")
+		and str(t11_v[1]).contains("代码块 1「循环」内 代码块 2「如果」否则 操作节点 1「bonus」（关卡级）"),
+		"FS11g 等级递归：块内最高操作=块等级；越界点名带块路径（实测 %s）" % "｜".join(t11_v))
+	var t11_bad := FlowScript.make("t11bad", "", {}, [FlowScript.make_block("if", [""], [], []),
+		FlowScript.make_block("for", ["2"], [{"op": "toast", "args": [""]}] )])
+	var t11_be := t11_bad.errors()
+	var t11_bw := t11_bad.warnings()
+	_chk(t11_be.size() == 1 and str(t11_be[0]) == "代码块 2「循环」内 操作节点 1「toast」的参数「文本」未填",
+		"FS11h 代码块检查（红）：块内操作形参未填；头部位留空不算错（执行口径：留空=恒成立/enemies()）——实测 %s" % "｜".join(t11_be))
+	_chk(t11_bw.size() == 3 and str(t11_bw[1]) == "代码块 1「如果」内没有操作节点——把操作节点拖进它的顶部开口"
+		and str(t11_bw[2]) == "代码块 1「如果」的「条件」留空=恒成立（「否则」内的操作节点不会执行）",
+		"FS11i 代码块检查（琥珀）：块内为空／条件留空=恒成立——实测 %s" % "｜".join(t11_bw))
+	var t11_bw2: PackedStringArray = FlowScript.make("t11w2", "", {}, [FlowScript.make_block("for", [""], [{"op": "print", "args": ["x"]}])]).warnings()
+	_chk(t11_bw2.size() == 2 and str(t11_bw2[1]) == "代码块 1「循环」的「遍历」留空=按 enemies() 对每个敌方角色执行一次",
+		"FS11i2 循环块「遍历」留空=琥珀提醒（按 enemies()）——实测 %s" % "｜".join(t11_bw2))
+	## —— 节点图：代码块编译／块成员链接／拖放判定／自动排版／往返 ——
+	var t11_nodes: Array = []
+	var t11_trig := FlowGraph.make_node("trig", Vector2(0, 0), "trig")
+	FlowGraph.set_preset(t11_trig, "movetick")
+	t11_nodes.append(t11_trig)
+	var t11_b1 := FlowGraph.make_block(Vector2(340, 40), "b1", "if")
+	(t11_b1["params"][1] as Dictionary)["value"] = "hp<50"
+	t11_nodes.append(t11_b1)
+	var t11_f1 := FlowGraph.make_node("func", Vector2(700, 100), "f1")
+	FlowGraph.set_op(t11_f1, "toast")
+	(t11_f1["params"][1] as Dictionary)["value"] = "低血量"
+	t11_nodes.append(t11_f1)
+	var t11_b2 := FlowGraph.make_block(Vector2(380, 130), "b2", "for")
+	(t11_b2["params"][1] as Dictionary)["value"] = "enemies()"
+	t11_nodes.append(t11_b2)
+	var t11_f3 := FlowGraph.make_node("func", Vector2(700, 300), "f3")
+	FlowGraph.set_op(t11_f3, "damage")
+	(t11_f3["params"][2] as Dictionary)["value"] = "1"
+	t11_nodes.append(t11_f3)
+	var t11_f4 := FlowGraph.make_node("func", Vector2(700, 400), "f4")
+	FlowGraph.set_op(t11_f4, "print")
+	(t11_f4["params"][1] as Dictionary)["value"] = "满血"
+	t11_nodes.append(t11_f4)
+	var t11_f2 := FlowGraph.make_node("func", Vector2(700, 500), "f2")
+	FlowGraph.set_op(t11_f2, "bomb")
+	(t11_f2["params"][1] as Dictionary)["value"] = "1"
+	t11_nodes.append(t11_f2)
+	## 链接：触发器→块1（块后）→bomb；块1「则」=toast→块2（循环体=damage）；块1「否则」=print
+	(t11_b1["params"][0] as Dictionary)["from"] = "trig"
+	(t11_f2["params"][0] as Dictionary)["from"] = "b1"
+	_chk(FlowGraph.block_insert(t11_nodes, t11_b1, t11_f1, FlowGraph.PORT_BODY, 0) == 0
+		and FlowGraph.block_insert(t11_nodes, t11_b1, t11_b2, FlowGraph.PORT_BODY, 1) == 1
+		and FlowGraph.block_insert(t11_nodes, t11_b2, t11_f3, FlowGraph.PORT_BODY, 0) == 0
+		and FlowGraph.block_insert(t11_nodes, t11_b1, t11_f4, FlowGraph.PORT_ELSE, 0) == 0,
+		"FS11j 块成员收入 block_insert（先抽原位再接进链）")
+	var t11_ids := func(arr: Array) -> PackedStringArray:
+		var o := PackedStringArray()
+		for x in arr:
+			o.append(str((x as Dictionary).get("id", "")))
+		return o
+	_chk(t11_ids.call(FlowGraph.block_members(t11_nodes, "b1", FlowGraph.PORT_BODY)) == PackedStringArray(["f1", "b2"])
+		and t11_ids.call(FlowGraph.block_members(t11_nodes, "b1", FlowGraph.PORT_ELSE)) == PackedStringArray(["f4"])
+		and t11_ids.call(FlowGraph.block_members(t11_nodes, "b2", FlowGraph.PORT_BODY)) == PackedStringArray(["f3"]),
+		"FS11k 块成员链（块体首节点接续自带块出口标记）")
+	var t11_m3: Dictionary = FlowGraph.membership(t11_nodes, t11_f3)
+	_chk(str((t11_m3.get("blk", {}) as Dictionary).get("id", "")) == "b2" and str(t11_m3.get("port", "")) == FlowGraph.PORT_BODY
+		and int(t11_m3.get("index", -1)) == 0 and FlowGraph.membership(t11_nodes, t11_f2).is_empty()
+		and str(FlowGraph.membership(t11_nodes, t11_f4).get("port", "")) == FlowGraph.PORT_ELSE,
+		"FS11l 块归属 membership（块内任意深度／块后节点=不在块内）")
+	var t11_cmp: Dictionary = FlowGraph.compile(t11_nodes, "t11g")
+	var t11_gs: FlowScript = t11_cmp.get("script")
+	_chk((t11_cmp.get("errors", PackedStringArray()) as PackedStringArray).is_empty() and t11_gs != null
+		and t11_gs.to_dict() == FlowScript.make("t11g", "movetick", {}, [t11_blk, {"op": "bomb", "args": ["1"]}]).to_dict(),
+		"FS11m 节点图→脚本：代码块递归编译（if{toast;for{damage}}else{print}→bomb）——错：%s" % "｜".join(PackedStringArray(t11_cmp.get("errors", []))))
+	_chk(int(t11_f1.get("_chain_i", 0)) == 1 and str(t11_f1.get("_path", "")) == "代码块 1「如果」内 "
+		and FlowGraph.label(t11_f3) == "代码块 1「如果」内 代码块 2「循环」内 操作节点 1「damage」"
+		and FlowGraph.label(t11_f4) == "代码块 1「如果」否则 操作节点 1「print」"
+		and FlowGraph.label(t11_f2) == "操作节点 2「bomb」" and FlowGraph.label(t11_b2) == "代码块 1「如果」内 代码块 2「循环」",
+		"FS11n 编译后的节点名带块路径（与 FlowScript 检查消息同一拼法——编辑器按它把红字落到节点）")
+	var t11_re: Dictionary = FlowGraph.compile(FlowGraph.nodes_from_script(t11_gs), "t11g")
+	_chk((t11_re.get("script") as FlowScript).to_dict() == t11_gs.to_dict()
+		and (t11_re.get("errors", PackedStringArray()) as PackedStringArray).is_empty(),
+		"FS11o 反编译自动排版：脚本→节点图→脚本 往返不变")
+	var t11_dig := FlowGraph.semantic_digest(t11_nodes)
+	_chk(FlowGraph.semantic_digest(FlowScriptStore.nodes_from_plain(FlowScriptStore.nodes_to_plain(t11_nodes))) == t11_dig,
+		"FS11p 存盘形态往返保留块类型与块出口标记（blk_kind/from_port）")
+	FlowGraph.extract_node(t11_nodes, t11_f1)
+	_chk(str((t11_b2["params"][0] as Dictionary).get("from", "")) == "b1"
+		and str((t11_b2["params"][0] as Dictionary).get("from_port", "")) == FlowGraph.PORT_BODY
+		and str((t11_f1["params"][0] as Dictionary).get("from", "")) == "",
+		"FS11q 抽出块体链首 block_extract：下游自动接上块出口（链不断）")
+	FlowGraph.block_insert(t11_nodes, t11_b1, t11_f1, FlowGraph.PORT_BODY, 0)
+	_chk(FlowGraph.semantic_digest(t11_nodes) == t11_dig, "FS11r 抽出后再插回原位=语义不变")
+	var t11_f5 := FlowGraph.make_node("func", Vector2(700, 600), "f5")
+	FlowGraph.set_op(t11_f5, "toast")
+	(t11_f5["params"][1] as Dictionary)["value"] = "x"
+	t11_nodes.append(t11_f5)
+	FlowGraph.block_insert(t11_nodes, t11_b1, t11_f5, FlowGraph.PORT_BODY, 99)
+	_chk(t11_ids.call(FlowGraph.block_members(t11_nodes, "b1", FlowGraph.PORT_BODY)) == PackedStringArray(["f1", "b2", "f5"]),
+		"FS11s 追加到块体链尾（越界下标钳制）")
+	t11_f5["pos"] = Vector2(700, 50)
+	FlowGraph.block_reorder(t11_nodes, t11_b1, FlowGraph.PORT_BODY)
+	var t11_ro: bool = t11_ids.call(FlowGraph.block_members(t11_nodes, "b1", FlowGraph.PORT_BODY)) == PackedStringArray(["f5", "f1", "b2"])
+	t11_f5["pos"] = Vector2(700, 600)
+	FlowGraph.block_reorder(t11_nodes, t11_b1, FlowGraph.PORT_BODY)
+	_chk(t11_ro and t11_ids.call(FlowGraph.block_members(t11_nodes, "b1", FlowGraph.PORT_BODY)) == PackedStringArray(["f1", "b2", "f5"]),
+		"FS11t 块内按纵坐标换序 block_reorder")
+	FlowGraph.block_layout(t11_nodes, t11_b1)
+	var t11_rs: Dictionary = FlowGraph.block_rects(t11_nodes, t11_b1)
+	var t11_frame: Rect2 = t11_rs["frame"]
+	var t11_inside := (t11_f1["pos"] as Vector2).is_equal_approx((t11_b1["pos"] as Vector2) + Vector2(23.0, 90.0))
+	for t11_p0 in [FlowGraph.PORT_BODY, FlowGraph.PORT_ELSE]:
+		for t11_m0 in FlowGraph.block_members(t11_nodes, "b1", t11_p0):
+			var t11_mr := Rect2(t11_m0["pos"], Vector2(FlowGraph.node_w(t11_m0, t11_nodes), FlowGraph.node_h(t11_m0, t11_nodes)))
+			if not t11_frame.encloses(t11_mr):
+				t11_inside = false
+	_chk(t11_inside and FlowGraph.block_rects(t11_nodes, t11_b1)["else"] != Rect2() and FlowGraph.block_rects(t11_nodes, t11_b2)["else"] == Rect2(),
+		"FS11u 自动排版 block_layout：成员进嵌套框（外 14 内 9）、全部落在块框内；只有 if 块有「否则」区域")
+	var t11_dt1: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f1["pos"] as Vector2) + Vector2(10, 4), "zz")
+	var t11_dt2: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f4["pos"] as Vector2) + Vector2(10, 4), "zz")
+	var t11_dt3: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f3["pos"] as Vector2) + Vector2(10, 4), "zz")
+	_chk(str((t11_dt1.get("blk", {}) as Dictionary).get("id", "")) == "b1" and str(t11_dt1.get("port", "")) == FlowGraph.PORT_BODY
+		and str((t11_dt2.get("blk", {}) as Dictionary).get("id", "")) == "b1"
+		and str(t11_dt2.get("port", "")) == FlowGraph.PORT_ELSE
+		and str((t11_dt3.get("blk", {}) as Dictionary).get("id", "")) == "b2" and str(t11_dt3.get("port", "")) == FlowGraph.PORT_BODY
+		and FlowGraph.block_drop_target(t11_nodes, Vector2(5000, 5000), "zz").is_empty(),
+		"FS11v 拖放落点：块体=则／否则区域、嵌套取最内层、块外=空")
+	## 【m205】落点细则：成员上半=插它前面、下半=插它后面；顶部开口=体首；不计被拖节点；
+	## 祖先块=合法落点（块内换区域）；自己的后代块不当目标
+	var t11_h1 := FlowGraph.node_h(t11_f1, t11_nodes)
+	var t11_dt1b: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f1["pos"] as Vector2) + Vector2(10, t11_h1 - 4.0), "zz")
+	var t11_open: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_b1["pos"] as Vector2) + Vector2(FlowGraph.node_w(t11_b1, t11_nodes) / 2.0, 0.0), "zz")
+	var t11_h5 := FlowGraph.node_h(t11_f5, t11_nodes)
+	var t11_self: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f5["pos"] as Vector2) + Vector2(10, t11_h5 - 4.0), "f5")
+	var t11_self2: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f5["pos"] as Vector2) + Vector2(10, 4.0), "f5")
+	var t11_anc: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f4["pos"] as Vector2) + Vector2(10, 4.0), "b2")
+	var t11_desc: Dictionary = FlowGraph.block_drop_target(t11_nodes, (t11_f3["pos"] as Vector2) + Vector2(10, 4.0), "b1")
+	_chk(int(t11_dt1.get("index", -1)) == 0 and int(t11_dt1b.get("index", -1)) == 1
+		and str((t11_open.get("blk", {}) as Dictionary).get("id", "")) == "b1" and str(t11_open.get("port", "")) == FlowGraph.PORT_BODY
+		and int(t11_open.get("index", -1)) == 0
+		and str((t11_self.get("blk", {}) as Dictionary).get("id", "")) == "b1" and int(t11_self.get("index", -1)) == 2
+		and int(t11_self2.get("index", -1)) == 2
+		and str((t11_anc.get("blk", {}) as Dictionary).get("id", "")) == "b1" and str(t11_anc.get("port", "")) == FlowGraph.PORT_ELSE
+		and t11_desc.is_empty(),
+		"FS11v2 落点细则：上半/下半定位·顶部开口=体首·不计被拖节点·祖先块合法·后代块不当目标（实测 %s｜%s｜%s｜%s｜%s｜%s）" % [
+			str(t11_dt1.get("index", -9)), str(t11_dt1b.get("index", -9)), str(t11_open), str(t11_self.get("index", -9)), str(t11_self2.get("index", -9)), str(t11_anc.get("port", "?"))])
+	_chk(FlowGraph.block_insert(t11_nodes, t11_b2, t11_b1, FlowGraph.PORT_BODY) == -1
+		and FlowGraph.block_insert(t11_nodes, t11_b1, t11_b1, FlowGraph.PORT_BODY) == -1,
+		"FS11w 不能把块收进自己的后代块／自己")
+	var t11_f3_pos: Vector2 = t11_f3["pos"]
+	FlowGraph.block_shift(t11_nodes, t11_b1, Vector2(10, 5))
+	var t11_sh := ((t11_f3["pos"] as Vector2) - t11_f3_pos).is_equal_approx(Vector2(10, 5))
+	FlowGraph.block_shift(t11_nodes, t11_b1, Vector2(-10, -5))
+	_chk(t11_sh, "FS11x 整块平移 block_shift：成员（含嵌套块内）随动")
+	_chk(FlowGraph.node_w(t11_b2, t11_nodes) == FlowGraph.BLK_W and FlowGraph.node_w(t11_b1, t11_nodes) == FlowGraph.BLK_W + 46.0
+		and FlowGraph.node_w(t11_b1) == FlowGraph.BLK_W and FlowGraph.node_w(t11_f1) == FlowGraph.NODE_W,
+		"FS11y 块宽随嵌套递增（内含块的块=309+46；无节点表=缺省 309）")
+	## —— 结构错（每个用例一张独立小图：触发器→块→操作）——
+	var t11_err := func(setup: Callable) -> String:
+		var ns: Array = []
+		var tr := FlowGraph.make_node("trig", Vector2.ZERO, "tr")
+		FlowGraph.set_preset(tr, "movetick")
+		ns.append(tr)
+		var bk := FlowGraph.make_block(Vector2(340, 0), "bk", "if")
+		(bk["params"][1] as Dictionary)["value"] = "1"
+		(bk["params"][0] as Dictionary)["from"] = "tr"
+		ns.append(bk)
+		var f := FlowGraph.make_node("func", Vector2(700, 0), "f")
+		FlowGraph.set_op(f, "toast")
+		(f["params"][1] as Dictionary)["value"] = "x"
+		ns.append(f)
+		setup.call(ns, tr, bk, f)
+		return "｜".join(PackedStringArray(FlowGraph.compile(ns, "x").get("errors", [])))
+	var t11_e1: String = t11_err.call(func(ns: Array, tr: Dictionary, _bk: Dictionary, f: Dictionary):
+		(f["params"][0] as Dictionary)["from"] = "tr"
+		(f["params"][0] as Dictionary)["from_port"] = FlowGraph.PORT_BODY)
+	var t11_e2: String = t11_err.call(func(ns: Array, _tr: Dictionary, bk: Dictionary, f: Dictionary):
+		FlowGraph.set_block_kind(ns, bk, "for")
+		(f["params"][0] as Dictionary)["from"] = "bk"
+		(f["params"][0] as Dictionary)["from_port"] = FlowGraph.PORT_ELSE)
+	var t11_e3: String = t11_err.call(func(ns: Array, _tr: Dictionary, bk: Dictionary, f: Dictionary):
+		(f["params"][0] as Dictionary)["from"] = "bk"
+		(f["params"][0] as Dictionary)["from_port"] = FlowGraph.PORT_ELSE
+		var g9 := FlowGraph.make_node("func", Vector2(700, 200), "g9")
+		FlowGraph.set_op(g9, "print")
+		(g9["params"][1] as Dictionary)["value"] = "y"
+		(g9["params"][0] as Dictionary)["from"] = "bk"
+		(g9["params"][0] as Dictionary)["from_port"] = FlowGraph.PORT_ELSE
+		ns.append(g9))
+	var t11_e4: String = t11_err.call(func(ns: Array, _tr: Dictionary, _bk: Dictionary, _f: Dictionary):
+		ns.append(FlowGraph.make_block(Vector2(900, 700), "b9", "for")))
+	var t11_e5: String = t11_err.call(func(_ns: Array, _tr: Dictionary, bk: Dictionary, f: Dictionary):
+		(f["params"][0] as Dictionary)["from"] = "bk"
+		(f["params"][0] as Dictionary)["from_port"] = FlowGraph.PORT_BODY)
+	_chk(t11_e1.contains("上游不是代码块") and t11_e2.contains("循环块没有这个口")
+		and t11_e3.contains("代码块「如果」的「否则」口的接续有 2 个下游") and t11_e3.contains("接续只能一对一")
+		and t11_e4.contains("代码块「循环」未接入接续链") and t11_e4.contains("或拖进代码块的顶部开口")
+		and t11_e5 == "",
+		"FS11z 结构错：块出口接到非块／for 无「否则」口／块出口分叉／代码块未入链／合规图零错——实测 %s ｜ %s ｜ %s ｜ %s ｜ %s" % [t11_e1, t11_e2, t11_e3, t11_e4, t11_e5])
+	_chk(FlowGraph.block_insert(t11_nodes, t11_b1, t11_f5, FlowGraph.PORT_BODY, 2) == 2
+		and t11_ids.call(FlowGraph.block_members(t11_nodes, "b1", FlowGraph.PORT_BODY)) == PackedStringArray(["f1", "b2", "f5"])
+		and (FlowGraph.compile(t11_nodes, "x").get("errors", PackedStringArray()) as PackedStringArray).is_empty(),
+		"FS11aa 块体链复位后编译零错")
+	FlowGraph.set_block_kind(t11_nodes, t11_b1, "for")
+	_chk(FlowGraph.block_regions(t11_b1) == ([FlowGraph.PORT_BODY] as Array) and str((t11_f4["params"][0] as Dictionary).get("from", "")) == ""
+		and str(t11_b1.get("title", "")) == "循环（for）" and str((t11_b1["params"][1] as Dictionary).get("name", "")) == "遍历"
+		and str((t11_b1["params"][0] as Dictionary).get("from", "")) == "trig",
+		"FS11ab 换块类型 if→for：「否则」链松开、块前接续保留、头部位=遍历")
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)

@@ -5,14 +5,21 @@ extends Node
 ## C. 符卡挂载：spellstart/spelltick/spellfin + 角色符卡触发器 spellstartc(序号)；能力档不响应
 ## D. 场地挂载：l_starter=进入范围／l_finner=离开／l_ticker=在范围内每事件帧；角色触发器对范围内对象生效
 ## E. 挂载表装载：chara_mounts（临时 Characters.csv）/spell_mounts/field_mounts + 引用反查
+## F. 【流程 F3 m205】代码块宿主执行：角色挂载路径（_ms_run_ops→结构化执行器）——if 则/否则、
+##    for 计次（循环变量 i 代入块内条件）、for 角色选择器（逐个执行）、块后接续
+## G. 章节挂载路径（ChapterFlow.script_runner→_chapter_script_run）+ 关卡操作
+##    （extend/bonus/graze/bomb/display 实装；未实装=响亮提示不崩）
 ## 【跑法】godot --headless --path . res://Tests/flow_mount_probe.tscn → FLOWMOUNT_DONE fails=N
+## 【m205 探针隔离】临时脚本写进 Tests/_tmp/fm_scripts 沙箱（不进作者真实的 gameAssetBase/scripts）
 var arena: Node2D
 var _fails := 0
 var _created: PackedStringArray = []
 const TMP_DIR := "res://Tests/_tmp"
+const SANDBOX := "Tests/_tmp/fm_scripts"
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_DIR))
+	FlowScriptStore.dir_override = SANDBOX
 	arena = load("res://scenes/battle_arena.tscn").instantiate()
 	add_child(arena)
 	await get_tree().process_frame
@@ -37,6 +44,14 @@ func _ck(cond: bool, msg: String) -> void:
 ## 写一个「预设→单操作」脚本文件
 func _mk(p_name: String, preset: String, tparams: Dictionary, op: String, args: Array) -> void:
 	var sc := FlowScript.make(p_name, preset, tparams, [{"op": op, "args": args}])
+	var w := FlowScriptStore.write_graph(p_name, FlowGraph.nodes_from_script(sc))
+	if not bool(w.get("ok", false)):
+		_fail("写脚本失败 %s：%s" % [p_name, str(w.get("msg", ""))])
+	_created.append(p_name)
+
+## 写一个「预设→操作节点序列（可含代码块）」脚本文件
+func _mk_ops(p_name: String, preset: String, tparams: Dictionary, ops: Array) -> void:
+	var sc := FlowScript.make(p_name, preset, tparams, ops)
 	var w := FlowScriptStore.write_graph(p_name, FlowGraph.nodes_from_script(sc))
 	if not bool(w.get("ok", false)):
 		_fail("写脚本失败 %s：%s" % [p_name, str(w.get("msg", ""))])
@@ -162,11 +177,110 @@ func _run_all() -> void:
 	var rows := [{"id": "r1", "scripts": "a;fm_enter"}, {"id": "r2", "scripts": "fm_enter;b"}]
 	_ck(FlowScriptStore.rename_refs_rows(rows, "fm_enter", "zz") == 2 and str(rows[1]["scripts"]) == "zz;b", "E5 rename_refs_rows 错：%s" % str(rows))
 	_ck(FlowScriptStore.remove_refs_rows(rows, "zz") == 2 and str(rows[0]["scripts"]) == "a" and str(rows[1]["scripts"]) == "b", "E5b remove_refs_rows 错：%s" % str(rows))
+	## ---------- F 【流程 F3】代码块·角色挂载路径（宿主结构化执行器） ----------
+	LevelState.start_lives = 2
+	LevelState.reset()
+	BehaviorScore.clear()
+	BehaviorScore._scores.clear()
+	BehaviorScore._display.clear()
+	_mk_ops("fm_blk_if", "statictick", {}, [
+		FlowScript.make_block("if", ["pp>0"], [{"op": "setresource", "args": ["", "pp", "90"]}]),
+		FlowScript.make_block("if", ["pp>0"], [], [{"op": "setresource", "args": ["", "pp", "91"]}])])
+	_mk_ops("fm_blk_for", "statictick", {}, [ ## 角色挂载=只能用角色级操作（关卡操作会被等级门拦下——B 段）
+		FlowScript.make_block("for", ["3"], [
+			FlowScript.make_block("if", ["i==0"], [{"op": "setresource", "args": ["", "pp", "10"]}]),
+			FlowScript.make_block("if", ["i==2"], [{"op": "setresource", "args": ["", "spell", "i"]}])]),
+		FlowScript.make_block("for", ["0"], [{"op": "setresource", "args": ["", "pp", "99"]}])])
+	_mk_ops("fm_blk_sel", "statictick", {}, [
+		FlowScript.make_block("for", ["enemies()"], [{"op": "setresource", "args": ["", "pp", "7"]}]),
+		{"op": "setresource", "args": ["", "spell", "5"]}])
+	ent.position = Vector2(200, 300)
+	arena.time_frames = 11 ## 非事件帧：先消化一次位置变化（上次 tick 后位置变了=会记成移动）
+	arena._char_triggers_tick()
+	arena._ms_chara.clear() ## 只挂本段脚本（A 段的 statictick 脚本不再参与）
+	arena._ms_index_all({cname: ["fm_blk_if"]}, arena._ms_chara, "chara")
+	ent.pp = 0
+	arena.time_frames = 10
+	arena._char_triggers_tick()
+	_ck(ent.pp == 91, "F1 if 块：条件假走「否则」（pp=0→91），实得 %s" % str(ent.pp))
+	arena.time_frames = 20
+	arena._char_triggers_tick()
+	_ck(ent.pp == 90, "F1b if 块：条件真走「则」、空「则」不执行（pp=91→90），实得 %s" % str(ent.pp))
+	arena._ms_chara.clear()
+	arena._ms_index_all({cname: ["fm_blk_for"]}, arena._ms_chara, "chara")
+	ent.pp = 0
+	var sp0: int = ent.spell_cards
+	arena.time_frames = 30
+	arena._char_triggers_tick()
+	_ck(ent.pp == 10 and ent.spell_cards == 2,
+		"F2 for 块：计次 3 次（i=0 时 pp=10；i=2 时 spell=i→2）＋循环变量代入块内条件与形参＋for(0) 不执行（pp≠99），实得 pp=%s spell=%s" % [str(ent.pp), str(ent.spell_cards)])
+	arena._ms_chara.clear()
+	arena._ms_index_all({cname: ["fm_blk_sel"]}, arena._ms_chara, "chara")
+	var targets: Array = EntityOps.resolve("enemies()", ent, arena)
+	ent.spell_cards = sp0
+	arena.time_frames = 40
+	arena._char_triggers_tick()
+	var all7 := targets.size() > 0
+	for t in targets:
+		if not (t is BattleEntity) or int((t as BattleEntity).pp) != 7:
+			all7 = false
+	_ck(all7 and ent.spell_cards == 5,
+		"F3 for 块：角色选择器=对每个选中角色执行一次（%d 个目标 pp=7）；块后接续照常（spell=5），实得 spell=%s" % [targets.size(), str(ent.spell_cards)])
+	## ---------- G 章节挂载路径（script_runner）+ 关卡操作 ----------
+	LevelState.reset()
+	BehaviorScore.clear()
+	BehaviorScore._scores.clear()
+	BehaviorScore._display.clear()
+	_mk_ops("fm_lv_blk", "g_starter", {}, [
+		FlowScript.make_block("if", ["life>=2"], [{"op": "extend", "args": ["1"]}]),
+		FlowScript.make_block("for", ["2"], [{"op": "bonus", "args": ["3"]}]),
+		{"op": "graze", "args": []},
+		{"op": "bomb", "args": ["2"]},
+		{"op": "display", "args": ["左上", "测试文字"]},
+		FlowScript.make_block("if", ["life>99"], [{"op": "miss", "args": []}]),
+		{"op": "dialog", "args": ["a", "b"]}])
+	var ctrl = arena._ctrl_ent()
+	var bombs0: int = int(ctrl.spell_cards) if ctrl != null and is_instance_valid(ctrl) else -1
+	var g1: int = arena.graze_count
+	for lab in arena._level_labels.values(): ## 清掉可能已有的 display 文字（同键覆盖断言要干净）
+		if lab != null and is_instance_valid(lab):
+			lab.queue_free()
+	arena._level_labels.clear()
+	arena._ch_flow.level_scripts_auto = false
+	arena._ch_flow.level_scripts = ["fm_lv_blk"]
+	arena._ch_flow.start_rows([{"id": "fmz", "name": "fmz", "order": "1", "transition": "next", "loop": "flow",
+		"goto": "", "skip": "", "select": "", "fix": "", "music_plan": "", "music_track": "", "music_start": "",
+		"entrance_clips": "", "chars": "", "local_triggers": "", "globe_triggers": "", "enemypcs": "", "boss_data": "",
+		"background": "", "moves": "", "midboss": "", "scripts": ""}])
+	_ck(arena._ch_flow.script_runner.is_valid(), "G0 章节流程接了结构化执行器（script_runner）")
+	var bombs1: int = int(ctrl.spell_cards) if ctrl != null and is_instance_valid(ctrl) else -2
+	var lab: Label = arena._level_labels.get("左上")
+	_ck(LevelState.lives == 3 and LevelState.score == 6 and arena.graze_count == g1 + 1 and bombs1 == bombs0 + 2
+			and lab != null and is_instance_valid(lab) and lab.text == "测试文字" and hud_has(lab),
+		"G1 章节/关卡挂载脚本含代码块+关卡操作：if(life>=2)→extend（lives 2→%s）·for 2×bonus（score=%s）·graze+%d·bomb %d→%d·display「左上」=%s" % [
+			str(LevelState.lives), str(LevelState.score), arena.graze_count - g1, bombs0, bombs1, (lab.text if lab != null and is_instance_valid(lab) else "无")])
+	_ck(arena._script_unimpl_warned.has("script:fm_lv_blk:starter|dialog"), "G1b 未实装的关卡操作（dialog）=响亮提示一次（不崩、不静默）")
+	arena._level_display("左上", "")
+	_ck(not arena._level_labels.has("左上"), "G1c display 同位置留空=清除")
+	## 文本路径（宿主直接收到的关卡操作文本——旧文本接口/其它调用方）
+	g1 = arena.graze_count
+	arena._chapter_op("graze()", "", "script:t:starter")
+	arena._chapter_op("spell(1)", "", "script:t:starter")
+	arena._chapter_op("ruleset(tag,下属参数,1)", "", "script:t:starter")
+	_ck(arena.graze_count == g1 + 1, "G2 文本执行器收到关卡操作：已实装的执行（graze）、未实装的提示不崩")
+	LevelState.start_lives = 0
+	LevelState.reset()
+	arena._ch_flow.level_scripts = []
+
+func hud_has(lab: Label) -> bool:
+	return lab != null and lab.is_inside_tree() and arena.hud != null and lab.get_parent() == arena.hud
 
 func _cleanup() -> void:
 	for fn in _created:
 		if FlowScriptStore.exists(fn):
 			FlowScriptStore.delete(fn)
+	FlowScriptStore.dir_override = ""
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://" + SANDBOX))
 	FieldRules.clear()
 	FieldRules.load_csv(THXKit.kpath("res://addons/thx_gamekit/data/field_rules.csv"))
 	var abs_tmp := ProjectSettings.globalize_path(TMP_DIR + "/fm_chara.csv")
