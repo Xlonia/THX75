@@ -7,14 +7,21 @@ extends Node
 ##      ↓ D 章节（章行=entrance_clips 挂片段+触发器→save_csv_rows→回读）
 ##      ↓ E 关卡链（chapters.csv 游戏读取路径存在+ChapterFlow 可起步）
 ##      ↓ F 重读回归（reload_official 后全产物仍在=跨重启保证）
-## 数据快照/还原：探针产物全部命名 e2e_probe_*，结束还原四份 csv 原字节。
+## 【m204 探针隔离·沙箱】本探针验证的正是「写回官方数据」链路——所有写点落临时
+## 沙箱：ContentFS 内容根重定向到 Tests/_tmp/_e2e_sandbox（gameAssetBase 顶层表
+## 副本），CharaDB 写目标与章节表路径指向沙箱副本；仅本探针显式关闭内核探针守卫
+## （ContentFS.probe_official_write_guard）。作者真实表零写入。
+## 原实现直接写作者真实表再"结束还原快照"：还原只覆盖 4 份文件、中途出错即残留
+## （danmaku_event_regular.csv 里的 e2e_probe_ev 即其残留，20261216 清理）。
 const EV := "e2e_probe_ev"
 const CLIP := "e2e_probe_clip"
 const CHARA := "E2EChara"
 const CH_ID := "chapter_e2e"
+const SANDBOX := "res://Tests/_tmp/_e2e_sandbox"
 
 var ed: Control = null
 var fails := 0
+var _sandbox := ""
 
 func _f(name: String, ok: bool, detail: String = "") -> void:
 	if ok:
@@ -23,7 +30,45 @@ func _f(name: String, ok: bool, detail: String = "") -> void:
 		fails += 1
 		print("AE_FAIL| ", name, "  ", detail)
 
+func _rm_dir(p: String) -> void:
+	var d := DirAccess.open(p)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var f := d.get_next()
+	while f != "":
+		var fp := p.path_join(f)
+		if d.current_is_dir():
+			_rm_dir(fp)
+		else:
+			DirAccess.remove_absolute(fp)
+		f = d.get_next()
+	d.list_dir_end()
+	DirAccess.remove_absolute(p)
+
 func _ready() -> void:
+	## —— 沙箱（先于编辑器实例：实例化时装载的官方数据读自沙箱副本）——
+	_sandbox = ProjectSettings.globalize_path(SANDBOX)
+	_rm_dir(_sandbox)
+	var gab := _sandbox.path_join("gameAssetBase")
+	DirAccess.make_dir_recursive_absolute(gab)
+	var src_gab := ProjectSettings.globalize_path("res://gameAssetBase")
+	for f in DirAccess.get_files_at("res://gameAssetBase"):
+		if f.get_extension().to_lower() in ["csv", "json"]:
+			DirAccess.copy_absolute(src_gab.path_join(f), gab.path_join(f))
+	var chara_src: String = CharaDB.csv_path()
+	if chara_src != "":
+		var chara_copy := gab.path_join(chara_src.get_file())
+		if not FileAccess.file_exists(chara_copy) and FileAccess.file_exists(chara_src):
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(chara_src), chara_copy)
+		CharaDB.CSV_OVERRIDE = chara_copy
+		CharaDB._case_cache.clear()
+	var ch_src: String = THXKit.kpath("res://addons/thx_gamekit/data/chapters.csv")
+	var ch_path := gab.path_join("chapters.csv")
+	if not FileAccess.file_exists(ch_path) and FileAccess.file_exists(ch_src):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(ch_src), ch_path)
+	ContentFS._content_root = _sandbox
+	ContentFS.probe_official_write_guard = false ## 本探针验证写回链——写点已全落沙箱
 	## —— 编辑器实例（满锚点包裹——m138 探针范式）——
 	var ed_cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
 	ed = ed_cls.new()
@@ -34,13 +79,6 @@ func _ready() -> void:
 	ed.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	## —— 数据快照（结束还原）——
-	var snap := {}
-	for rel in ["gameAssetBase/danmaku_event_regular.csv", "gameAssetBase/danmaku_clip.csv",
-			"gameAssetBase/Characters.csv"]:
-		snap[rel] = ContentFS.read_bytes(rel)
-	var ch_path: String = THXKit.kpath("res://addons/thx_gamekit/data/chapters.csv")
-	var ch_snap: PackedByteArray = FileAccess.get_file_as_bytes(ch_path)
 	## —— B 片段 ——
 	var cd := ClipData.new()
 	cd.clip_name = CLIP
@@ -114,15 +152,18 @@ func _ready() -> void:
 	_f("F2 重读后片段在", clip2.contains(CLIP))
 	_f("F3 重读后角色绑定在", String(CharaDB.get_by_name(CHARA).get("main_evs", "")).contains(CLIP))
 	_f("F4 重读后章节在", FileAccess.get_file_as_string(ch_path).contains(CH_ID))
-	## —— 还原快照（防作者数据污染）——
-	for rel in snap:
-		ContentFS.write(rel, snap[rel])
-	var rf := FileAccess.open(ch_path, FileAccess.WRITE)
-	if rf != null:
-		rf.store_buffer(ch_snap)
-		rf.close()
+	_f("Z0 沙箱生效：产物只进沙箱", not FileAccess.file_exists("res://gameAssetBase/danmaku_event_regular.csv") \
+		or not FileAccess.get_file_as_string("res://gameAssetBase/danmaku_event_regular.csv").contains(EV))
+	## —— 收尾：先恢复守卫与工作集，再把内容根指回真实根（退出树兜底落盘落空）——
+	ContentFS.probe_official_write_guard = true
+	ed.events.clear()
+	GameGlobals.editor_events = []
+	CharaDB.CSV_OVERRIDE = ""
+	CharaDB._case_cache.clear()
+	ContentFS._content_root = ""
+	_rm_dir(_sandbox)
 	if fails == 0:
 		print("AE_OK")
 	else:
 		print("AE_FAIL: 共 %d" % fails)
-	get_tree().quit()
+	get_tree().quit(1 if fails > 0 else 0)

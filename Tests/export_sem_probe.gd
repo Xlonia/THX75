@@ -37,6 +37,10 @@ func _ready() -> void:
 	if not DanmakuTex.list_names().has("tama0"):
 		fails += 1
 		print("ES_FAIL: C2 list_names 缺 tama0")
+	## C3【m204 贴图幂等】同材质两次 resolve 必须是同一实例（旧实现逐次解码=逐弹独立贴图）
+	if tex == null or DanmakuTex.resolve("tama0") != tex:
+		fails += 1
+		print("ES_FAIL: C3 resolve(tama0) 两次不是同一实例（贴图不幂等——见 tex_identity_probe）")
 	## D
 	var ls := ContentFS.list_dir("gameAssetBase/shooting/danmaku16pxs")
 	if not ls.has("tama0.PNG"):
