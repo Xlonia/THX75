@@ -9,6 +9,9 @@ extends Node
 ##     f2e 角色属性页右坞挂载区｜f2f 场地画布页右坞挂载区
 ## 【流程 F3 m205】f3a 代码块（如果{toast;循环{print}}否则{print}→bomb·选中块=右坞检查器）
 ##     f3b 拖放落点高亮（琥珀框+插入位）｜f3c 加高窗看完整嵌套块｜f3d 节点菜单窗口的「代码块」组
+## 【m206 20261219】f3a/f3c=语句节点外观（括号槽+语块起点/终点圆环+终点线+顶部开口）；f3b=拖到
+##     「语块终点」圆环的高亮；f4a 语句节点全家福（如果{toast;循环(选择器){print};warning}否则{print}
+##     →当…时{extend}→bomb·选中 warning=琥珀框+检查面板黄色警告）｜f4b 菜单窗口「通用流程」组 warning
 ## 【m205 探针隔离】种子脚本写进 Tests/_tmp/f2ui_scripts 沙箱（FlowScriptStore.dir_override）。
 ## =============================================================
 var _ed: Control = null
@@ -76,7 +79,7 @@ func _ready() -> void:
 	_ed._ng.queue_redraw()
 	_geom("logic")
 	await _shot("f2a_logic_toolbar")
-	## —— f3a 【流程 F3】代码块（如果/循环——顶部开口）：触发器→如果{toast;循环{print}}否则{print}→bomb ——
+	## —— f3a 【流程 F3/m206】语句节点（如果/循环——括号+语块起点/终点圆环+顶部开口）：触发器→如果{toast;循环{print}}否则{print}→bomb ——
 	var sc3 := FlowScript.make("f3_demo", "l_threshold", {"条件": "chaptertime>=60"}, [
 		FlowScript.make_block("if", ["hp<50"], [
 			{"op": "toast", "args": ["低血量"]},
@@ -107,18 +110,18 @@ func _ready() -> void:
 	_ed._ng_on_graph_changed()
 	_geom("f3")
 	var rs3: Dictionary = FlowGraph.block_rects(ng3.nodes, blk3)
-	print("F3UI_GEOM graph=%s block_frame=%s open=%s regions=%s bomb=%s" % [str(ng3.size), str(rs3["frame"]), str(rs3["open"]), str([rs3["body"], rs3["else"]]), str(bomb3["pos"])])
+	print("F3UI_GEOM graph=%s block_frame=%s open=%s body=%s else=%s bomb=%s" % [str(ng3.size), str(rs3["frame"]), str(rs3["open"]), str(rs3["body"]), str(rs3["else"]), str(bomb3["pos"])])
 	await _shot("f3a_block_if_for")
-	## —— f3b 拖放落点高亮：拖「满血」节点悬在「则」区域（琥珀框+插入位横线+顶部开口高亮）——
+	## —— f3b 拖放落点高亮（m206）：拖「满血」节点悬在「则」语块的「终点」圆环上（圆环高亮=琥珀）——
 	var else3: Array = FlowGraph.block_members(ng3.nodes, str(blk3["id"]), FlowGraph.PORT_ELSE)
 	if not else3.is_empty():
 		ng3._drag_node = str((else3[0] as Dictionary)["id"])
 		ng3._drag_moved = true
-		ng3._drop_at = (blk3["pos"] as Vector2) + Vector2(200.0, 150.0)
-		ng3._drop_target = FlowGraph.block_drop_target(ng3.nodes, ng3._drop_at, ng3._drag_node)
+		ng3._drop_at = ng3._end_ring(blk3, FlowGraph.PORT_BODY)
+		ng3._drop_target = ng3._drop_target_at(ng3._drop_at)
 		ng3.queue_redraw()
 		await _shot("f3b_block_drop_hint")
-		print("F3UI_DROP %s" % str(ng3._drop_target.get("port", "")) + " idx=" + str(ng3._drop_target.get("index", -1)))
+		print("F3UI_DROP kind=%s port=%s" % [str(ng3._drop_target.get("kind", "")), str(ng3._drop_target.get("port", ""))])
 		ng3._drag_node = ""
 		ng3._drop_target = {}
 		ng3.queue_redraw()
@@ -129,7 +132,7 @@ func _ready() -> void:
 	await _shot("f3c_block_tall")
 	get_window().size = Vector2i(1152, 648)
 	await _frames(5)
-	## —— f3d 节点菜单窗口（章节范围）的「代码块」组：选 for 看介绍 ——
+	## —— f3d 节点菜单窗口（章节范围）的「语句节点」组：选 for 看介绍 ——
 	_ed._ng_open_picker("func", "chapter", func(_i: String): pass)
 	await _frames(3)
 	var pk3 := _last_picker()
@@ -142,6 +145,58 @@ func _ready() -> void:
 			pk3._list_sv.ensure_control_visible(pk3._rows[pk3._sel])
 		await _frames(3)
 	await _shot_inline(pk3, "f3d_picker_blocks")
+	## —— f4 【m206】语句节点全家福：如果{toast;循环(选择器){print};warning}否则{print}→当…时{extend}→bomb；
+	## 选中 warning 节点=琥珀框+检查面板黄色警告；加高窗看圆环/终点线/顶部开口 ——
+	var sc4 := FlowScript.make("f4_demo", "l_threshold", {"条件": "chaptertime>=60"}, [
+		FlowScript.make_block("if", ["hp<50"], [
+			{"op": "toast", "args": ["低血量"]},
+			FlowScript.make_block("for", ["enemies()"], [{"op": "print", "args": ["逐个"]}]),
+			{"op": "warning", "args": ["这里以后要改成按残机数分支"]}],
+			[{"op": "print", "args": ["满血"]}]),
+		FlowScript.make_block("while", ["life<3"], [{"op": "extend", "args": ["1"]}]),
+		{"op": "bomb", "args": ["1"]}])
+	var ns4: Array = FlowGraph.nodes_from_script(sc4)
+	for n4 in ns4:
+		(n4 as Dictionary)["pos"] = ((n4 as Dictionary)["pos"] as Vector2) + Vector2(-38.0, -60.0)
+	ng3.set_nodes(ns4)
+	var warn4: Dictionary = {}
+	var while4: Dictionary = {}
+	for n5 in ng3.nodes:
+		if str((n5 as Dictionary).get("func_op", "")) == "warning":
+			warn4 = n5
+		elif FlowGraph.is_block_node(n5) and FlowGraph.block_kind_of(n5) == "while":
+			while4 = n5
+	ng3.sel_id = str(warn4.get("id", ""))
+	ng3.selection_changed.emit(warn4)
+	_ed._ng_on_graph_changed()
+	get_window().size = Vector2i(1152, 900)
+	await _frames(5)
+	_geom("f4")
+	var rs4: Dictionary = FlowGraph.block_rects(ng3.nodes, while4)
+	print("F4UI_GEOM while_frame=%s body=%s warn_ids=%s error_ids=%s" % [str(rs4["frame"]), str(rs4["body"]), str(ng3.warn_ids.keys()), str(ng3.error_ids.keys())])
+	await _shot("f4a_stmt_while_warning")
+	var sv4: ScrollContainer = ng3.get_parent() if ng3.get_parent() is ScrollContainer else null
+	if sv4 != null and not while4.is_empty():
+		sv4.scroll_horizontal = maxi(0, int((while4["pos"] as Vector2).x) - 60)
+		await _frames(4)
+		await _shot("f4a2_stmt_while_scrolled")
+		sv4.scroll_horizontal = 0
+		await _frames(2)
+	get_window().size = Vector2i(1152, 648)
+	await _frames(5)
+	## —— f4b 节点菜单窗口（角色范围）的「通用流程」组：选 warning 看介绍 ——
+	_ed._ng_open_picker("func", "chara", func(_i: String): pass)
+	await _frames(3)
+	var pk4 := _last_picker()
+	if pk4 != null:
+		for i in pk4._items.size():
+			if str(pk4._items[i]["name"]) == "warning":
+				pk4._sel = i
+		pk4._show_detail()
+		if pk4._sel >= 0 and pk4._sel < pk4._rows.size():
+			pk4._list_sv.ensure_control_visible(pk4._rows[pk4._sel])
+		await _frames(3)
+	await _shot_inline(pk4, "f4b_picker_warning")
 	## —— f2b 操作菜单窗口（角色范围·选中 danmaku）——
 	_ed._ng_open_picker("func", "chara", func(_i: String): pass)
 	await _frames(3)

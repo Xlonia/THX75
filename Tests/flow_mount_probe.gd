@@ -9,6 +9,11 @@ extends Node
 ##    for 计次（循环变量 i 代入块内条件）、for 角色选择器（逐个执行）、块后接续
 ## G. 章节挂载路径（ChapterFlow.script_runner→_chapter_script_run）+ 关卡操作
 ##    （extend/bonus/graze/bomb/display 实装；未实装=响亮提示不崩）
+## H. 【m206】角色挂载路径：while（每圈重新判断／上限 256 响亮提示一次）／for 括号填角色选择器
+##    （敌方=按阵营的绝对概念：敌方角色挂 for(enemies()) 遍历的仍是敌方）／self()=挂载者本身／
+##    player()=自机／warning 节点（执行时不做任何事）
+## I. 【m206】章节挂载路径：display 位置 "(x,y,锚点)"（字幕框锚点/对齐/定位/同位置覆盖/
+##    字体回退/旧格式提示/留空清除）+ while + warning
 ## 【跑法】godot --headless --path . res://Tests/flow_mount_probe.tscn → FLOWMOUNT_DONE fails=N
 ## 【m205 探针隔离】临时脚本写进 Tests/_tmp/fm_scripts 沙箱（不进作者真实的 gameAssetBase/scripts）
 var arena: Node2D
@@ -18,6 +23,11 @@ const TMP_DIR := "res://Tests/_tmp"
 const SANDBOX := "Tests/_tmp/fm_scripts"
 
 func _ready() -> void:
+	## 看门狗：探针中途因脚本错误中止时 _ready 不会再走到 quit——到点强制退出并报出来（m206）
+	get_tree().create_timer(600.0).timeout.connect(func() -> void:
+		print("FLOWMOUNT_FAIL: 看门狗——探针 600 秒未结束（中途脚本错误？）")
+		print("FLOWMOUNT_DONE fails=%d" % (_fails + 1))
+		get_tree().quit(2))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_DIR))
 	FlowScriptStore.dir_override = SANDBOX
 	arena = load("res://scenes/battle_arena.tscn").instantiate()
@@ -226,6 +236,98 @@ func _run_all() -> void:
 			all7 = false
 	_ck(all7 and ent.spell_cards == 5,
 		"F3 for 块：角色选择器=对每个选中角色执行一次（%d 个目标 pp=7）；块后接续照常（spell=5），实得 spell=%s" % [targets.size(), str(ent.spell_cards)])
+	## ---------- H 【m206】while／for 选择器口径／warning 节点（角色挂载路径） ----------
+	_mk_ops("fm_blk_while", "statictick", {}, [FlowScript.make_block("while", ["pp<1"], [
+		{"op": "setresource", "args": ["", "pp", "1"]}, {"op": "setresource", "args": ["", "spell", "7"]}])])
+	_mk_ops("fm_blk_wcap", "statictick", {}, [FlowScript.make_block("while", ["1==1"], [{"op": "setresource", "args": ["", "spell", "8"]}])])
+	_mk_ops("fm_blk_warn", "statictick", {}, [{"op": "warning", "args": ["这里以后要改"]}, {"op": "setresource", "args": ["", "pp", "3"]}])
+	_mk_ops("fm_e_sel", "statictick", {}, [FlowScript.make_block("for", ["enemies()"], [{"op": "setresource", "args": ["", "pp", "7"]}])])
+	_mk_ops("fm_e_self", "statictick", {}, [FlowScript.make_block("for", ["self()"], [{"op": "setresource", "args": ["", "pp", "9"]}])])
+	_mk_ops("fm_e_pl", "statictick", {}, [FlowScript.make_block("for", ["player()"], [{"op": "setresource", "args": ["", "pp", "5"]}])])
+	arena._ms_chara.clear()
+	arena._ms_index_all({cname: ["fm_blk_while"]}, arena._ms_chara, "chara")
+	ent.pp = 0
+	ent.spell_cards = 0
+	arena.time_frames = 50
+	arena._char_triggers_tick()
+	_ck(ent.pp == 1 and ent.spell_cards == 7 and not arena._ms_warned.has("while_cap:script:fm_blk_while:statictick"),
+		"H1 角色挂载 while(pp<1){pp=1;spell=7}：条件成立执行一圈、每圈重新判断、条件不成立即停——实得 pp=%s spell=%s" % [str(ent.pp), str(ent.spell_cards)])
+	arena._ms_chara.clear()
+	arena._ms_index_all({cname: ["fm_blk_wcap"]}, arena._ms_chara, "chara")
+	ent.spell_cards = 0
+	arena.time_frames = 60
+	arena._char_triggers_tick()
+	_ck(ent.spell_cards == 8 and arena._ms_warned.has("while_cap:script:fm_blk_wcap:statictick"), "H2 while 条件恒成立=跑满上限强制停止+响亮提示一次")
+	arena._ms_chara.clear()
+	arena._ms_index_all({cname: ["fm_blk_warn"]}, arena._ms_chara, "chara")
+	ent.pp = 0
+	arena.time_frames = 70
+	arena._char_triggers_tick()
+	_ck(ent.pp == 3 and arena._ms_warned.has("warn_node:script:fm_blk_warn:statictick:这里以后要改"), "H3 warning 节点：执行时不做任何事（只留一次记录），其后的操作节点照常执行")
+	var foes: Array = []
+	for e0 in arena.entities:
+		if e0 != null and is_instance_valid(e0) and not bool(e0.get("dead")) and int(e0.get("side")) != 0:
+			foes.append(e0)
+	if foes.is_empty():
+		_fail("H4 场上没有存活敌方角色——无法测敌方挂载的 for 选择器口径")
+	else:
+		var en: BattleEntity = foes[0]
+		var ename := en.chara_name()
+		arena._ms_chara.clear()
+		arena._ms_index_all({ename: ["fm_e_sel"]}, arena._ms_chara, "chara")
+		for e1 in arena.entities:
+			if e1 != null and is_instance_valid(e1) and e1 is BattleEntity:
+				(e1 as BattleEntity).pp = 0
+		arena.time_frames = 80
+		arena._char_triggers_tick()
+		var h_all7 := true
+		for f0 in foes:
+			if int((f0 as BattleEntity).pp) != 7:
+				h_all7 = false
+		_ck(h_all7 and int(ent.pp) == 0, "H4 敌方角色挂 for(enemies())：敌方=按阵营的绝对概念（%d 个敌方角色各执行一次 pp=7，自机 pp 不动=%s）" % [foes.size(), str(ent.pp)])
+		arena._ms_chara.clear()
+		arena._ms_index_all({ename: ["fm_e_self"]}, arena._ms_chara, "chara")
+		for e2 in arena.entities:
+			if e2 != null and is_instance_valid(e2) and e2 is BattleEntity:
+				(e2 as BattleEntity).pp = 0
+		arena.time_frames = 90
+		arena._char_triggers_tick()
+		var h_self_ok := int(ent.pp) == 0
+		for f1 in foes:
+			if (int((f1 as BattleEntity).pp) == 9) != ((f1 as BattleEntity).chara_name() == ename):
+				h_self_ok = false
+		_ck(h_self_ok, "H5 for(self())=只对挂载者本身执行（挂载角色 pp=9，其余全 0）")
+		arena._ms_chara.clear()
+		arena._ms_index_all({ename: ["fm_e_pl"]}, arena._ms_chara, "chara")
+		for e3 in arena.entities:
+			if e3 != null and is_instance_valid(e3) and e3 is BattleEntity:
+				(e3 as BattleEntity).pp = 0
+		arena.time_frames = 100
+		arena._char_triggers_tick()
+		var h_pl_ok := int(ent.pp) == 5
+		for f2 in foes:
+			if int((f2 as BattleEntity).pp) != 0:
+				h_pl_ok = false
+		_ck(h_pl_ok, "H6 敌方角色挂 for(player())=只对自机执行（自机 pp=5，敌方全 0）")
+		## H7 其余相对选择器（closest() 等）以挂载者为参照——不以自机为参照
+		if foes.size() >= 2:
+			var e1: BattleEntity = foes[0]
+			var e2: BattleEntity = foes[1]
+			_mk_ops("fm_e_near", "statictick", {}, [FlowScript.make_block("for", ["closest()"], [{"op": "setresource", "args": ["", "pp", "5"]}])])
+			e1.position = Vector2(600, 300)
+			e2.position = Vector2(610, 300)
+			arena._ms_chara.clear()
+			arena._ms_index_all({e1.chara_name(): ["fm_e_near"]}, arena._ms_chara, "chara")
+			arena.time_frames = 11
+			arena._char_triggers_tick() ## 先消化一次位置变化（否则记成移动、不发 statictick）
+			for e4 in arena.entities:
+				if e4 != null and is_instance_valid(e4) and e4 is BattleEntity:
+					(e4 as BattleEntity).pp = 0
+			arena.time_frames = 110
+			arena._char_triggers_tick()
+			_ck(int(e2.pp) == 5 and int(ent.pp) == 0, "H7 for(closest()) 以挂载者为参照：离挂载者最近的是另一个敌方（pp=5），不是离自机最近的（实得 e2.pp=%s 自机 pp=%s）" % [str(e2.pp), str(ent.pp)])
+	arena._ms_chara.clear()
+	ent.pp = 0
 	## ---------- G 章节挂载路径（script_runner）+ 关卡操作 ----------
 	LevelState.reset()
 	BehaviorScore.clear()
@@ -236,7 +338,7 @@ func _run_all() -> void:
 		FlowScript.make_block("for", ["2"], [{"op": "bonus", "args": ["3"]}]),
 		{"op": "graze", "args": []},
 		{"op": "bomb", "args": ["2"]},
-		{"op": "display", "args": ["左上", "测试文字"]},
+		{"op": "display", "args": ["(40,40,8)", "测试文字"]},
 		FlowScript.make_block("if", ["life>99"], [{"op": "miss", "args": []}]),
 		{"op": "dialog", "args": ["a", "b"]}])
 	var ctrl = arena._ctrl_ent()
@@ -254,14 +356,69 @@ func _run_all() -> void:
 		"background": "", "moves": "", "midboss": "", "scripts": ""}])
 	_ck(arena._ch_flow.script_runner.is_valid(), "G0 章节流程接了结构化执行器（script_runner）")
 	var bombs1: int = int(ctrl.spell_cards) if ctrl != null and is_instance_valid(ctrl) else -2
-	var lab: Label = arena._level_labels.get("左上")
+	var lab: Label = arena._level_labels.get("40.0,40.0,8")
 	_ck(LevelState.lives == 3 and LevelState.score == 6 and arena.graze_count == g1 + 1 and bombs1 == bombs0 + 2
 			and lab != null and is_instance_valid(lab) and lab.text == "测试文字" and hud_has(lab),
-		"G1 章节/关卡挂载脚本含代码块+关卡操作：if(life>=2)→extend（lives 2→%s）·for 2×bonus（score=%s）·graze+%d·bomb %d→%d·display「左上」=%s" % [
+		"G1 章节/关卡挂载脚本含语句节点+关卡操作：if(life>=2)→extend（lives 2→%s）·for 2×bonus（score=%s）·graze+%d·bomb %d→%d·display (40,40,8)=%s" % [
 			str(LevelState.lives), str(LevelState.score), arena.graze_count - g1, bombs0, bombs1, (lab.text if lab != null and is_instance_valid(lab) else "无")])
 	_ck(arena._script_unimpl_warned.has("script:fm_lv_blk:starter|dialog"), "G1b 未实装的关卡操作（dialog）=响亮提示一次（不崩、不静默）")
+	arena._level_display("(40,40,8)", "")
+	_ck(not arena._level_labels.has("40.0,40.0,8"), "G1c display 同位置留空=清除")
+	## ---------- I 【m206】display 位置/锚点/字体 + while + warning（章节挂载路径） ----------
+	var lk := "40.0,40.0,8"
+	arena._level_display("(40,40,8)", "第一段")
+	var l1: Label = arena._level_labels.get(lk)
+	var g40: Vector2 = arena.world.to_global(Vector2(40, 40))
+	var l1_ok := l1 != null and is_instance_valid(l1)
+	var l1_pos: Vector2 = l1.position if l1_ok else Vector2.INF
+	var l1_sz: Vector2 = l1.get_minimum_size() if l1_ok else Vector2.ZERO
+	_ck(l1_ok and hud_has(l1) and int(l1.get_meta("anchor", -1)) == 8 and (l1.get_meta("field", Vector2.ZERO) as Vector2) == Vector2(40, 40)
+		and l1.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and l1.vertical_alignment == VERTICAL_ALIGNMENT_TOP
+		and l1.position == LevelState.display_box_origin(g40, l1_sz, 8).round(),
+		"I1 display 锚点 8=字幕框左上角落在场地点 (40,40)：挂 HUD、靠左靠上对齐、位置=场地点的屏幕坐标（实得 %s 期望 %s）" % [str(l1_pos), str(LevelState.display_box_origin(g40, l1_sz, 8).round())])
+	arena._level_display("(40,40,8)", "第二段")
+	var l1b: Label = arena._level_labels.get(lk)
+	_ck(arena._level_labels.size() == 1 and l1b != null and is_instance_valid(l1b) and is_same(l1b, l1) and l1b.text == "第二段", "I2 同一位置再次 display=覆盖同一个字幕框（不新增）")
+	arena._level_display("(200,300,5)", "下方")
+	var l5: Label = arena._level_labels.get("200.0,300.0,5")
+	var g53: Vector2 = arena.world.to_global(Vector2(200, 300))
+	var l5_ok := l5 != null and is_instance_valid(l5)
+	_ck(l5_ok and l5.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and l5.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM
+		and l5.position == LevelState.display_box_origin(g53, l5.get_minimum_size(), 5).round(), "I3 display 锚点 5=正下方：字幕框底边中点落在场地点 (200,300)，横排居中、靠下")
+	arena._level_display("(200,300,3)", "右侧")
+	var l3: Label = arena._level_labels.get("200.0,300.0,3")
+	var l3_ok := l3 != null and is_instance_valid(l3)
+	_ck(l3_ok and l3.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT and l3.vertical_alignment == VERTICAL_ALIGNMENT_CENTER, "I4 display 锚点 3=正右侧：靠右、竖排居中")
+	var p3: Vector2 = l3.position if l3_ok else Vector2.INF
+	arena._level_labels_relayout()
+	_ck(l3_ok and l1_ok and l3.position == p3 and l1.position == LevelState.display_box_origin(g40, l1.get_minimum_size(), 8).round(), "I5 窗口缩放后的重定位（_level_labels_relayout）位置一致")
+	arena._level_display("(40,40,8)", "带字体", "os-__no_such_font_zz__")
+	_ck(l1_ok and arena._ms_warned.has("display_font:os-__no_such_font_zz__") and l1.get_theme_font("font") == ThemeDB.fallback_font
+		and str(l1.get_meta("font_spec", "")) == "os-__no_such_font_zz__", "I6 字体找不到=响亮提示一次并回退默认字体（不崩）")
+	if OS.get_system_font_path("simsun") != "":
+		_ck(ContentFS.load_font("os-simsun") != null, "I6b 系统字体 os-<族名> 可装载（本机有 SimSun）")
+	arena._level_display("左上", "旧格式")
+	_ck(arena._ms_warned.has("display_pos:左上") and arena._level_labels.has("200.0,200.0,0"), "I7 旧九宫名=响亮提示一次，按场地中央、锚点 0 处理")
+	arena._level_display("(40,40,8)", "")
+	arena._level_display("(200,300,5)", "")
+	arena._level_display("(200,300,3)", "")
 	arena._level_display("左上", "")
-	_ck(not arena._level_labels.has("左上"), "G1c display 同位置留空=清除")
+	_ck(arena._level_labels.is_empty(), "I8 各位置字符串留空=清除（全部清空）")
+	LevelState.start_lives = 2
+	LevelState.reset()
+	BehaviorScore.clear()
+	BehaviorScore._scores.clear()
+	_mk_ops("fm_lv_while", "g_starter", {}, [FlowScript.make_block("while", ["life<5"], [{"op": "extend", "args": ["1"]}])])
+	_mk_ops("fm_lv_wcap", "g_starter", {}, [FlowScript.make_block("while", ["life>0"], [{"op": "bonus", "args": ["1"]}])])
+	_mk_ops("fm_lv_warn", "g_starter", {}, [{"op": "warning", "args": ["章节备忘"]}])
+	arena._chapter_script_run(FlowScriptStore.load_script("fm_lv_while"), "starter", "script:fm_lv_while:starter", {})
+	_ck(LevelState.lives == 5 and not arena._ms_warned.has("while_cap:script:fm_lv_while:starter"), "I9 章节挂载 while(life<5){extend(1)}：残机 2→5（每圈重新判断条件后停止）——实得 %d" % LevelState.lives)
+	arena._chapter_script_run(FlowScriptStore.load_script("fm_lv_wcap"), "starter", "script:fm_lv_wcap:starter", {})
+	_ck(LevelState.score == 256 and arena._ms_warned.has("while_cap:script:fm_lv_wcap:starter"), "I10 while 条件恒成立=跑满 256 次强制停止+响亮提示一次——实得 score=%d" % LevelState.score)
+	arena._chapter_script_run(FlowScriptStore.load_script("fm_lv_warn"), "starter", "script:fm_lv_warn:starter", {})
+	_ck(arena._ms_warned.has("warn_node:script:fm_lv_warn:starter:章节备忘") and LevelState.lives == 5 and LevelState.score == 256, "I11 warning 节点：执行时不做任何事（只留一次控制台记录）")
+	LevelState.start_lives = 0
+	LevelState.reset()
 	## 文本路径（宿主直接收到的关卡操作文本——旧文本接口/其它调用方）
 	g1 = arena.graze_count
 	arena._chapter_op("graze()", "", "script:t:starter")

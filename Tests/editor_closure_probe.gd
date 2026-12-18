@@ -184,19 +184,21 @@ func _az_flow_f2(fails: int) -> int:
 		print("EC_FAIL: AZ2a 节点菜单窗口未创建")
 	else:
 		var items: Array = pk._items
-		## 【流程 F3】每个范围末尾多「代码块（if 分支 / for 循环——顶部开口）」组 2 项：5→7 / 15→17 / 24→26
-		if items.size() != 7 or str(items[0]["name"]) != "letenemy" or str(items[0]["zh"]) == "" \
-				or str(items[5]["name"]) != "if" or str(items[6]["name"]) != "for" or str(items[5]["group"]).begins_with("代码块") == false:
+		## 【流程 F3/m206】每个范围末尾多「通用流程（warning）」+「语句节点（if/for/while）」共 4 项：5→9 / 15→19 / 24→28
+		if items.size() != 9 or str(items[0]["name"]) != "letenemy" or str(items[0]["zh"]) == "" \
+				or str(items[5]["name"]) != "warning" or str(items[5]["zh"]) == "" or str(items[5]["group"]).begins_with("通用流程") == false \
+				or str(items[6]["name"]) != "if" or str(items[7]["name"]) != "for" or str(items[8]["name"]) != "while" \
+				or str(items[6]["group"]).begins_with("语句节点") == false:
 			fails += 1
-			print("EC_FAIL: AZ2b 章节范围菜单应=5 个章节操作+代码块 if/for 且带含义（实测 %d）" % items.size())
+			print("EC_FAIL: AZ2b 章节范围菜单应=5 个章节操作+通用流程 warning+语句节点 if/for/while 且带含义（实测 %d）" % items.size())
 		pk._set_scope("level")
-		if pk._items.size() != 17 or ed3._ng_scope != "level":
+		if pk._items.size() != 19 or ed3._ng_scope != "level":
 			fails += 1
-			print("EC_FAIL: AZ2c 窗口内切到关卡：应 15+2 个且工具条范围同步（实测 %d scope=%s）" % [pk._items.size(), ed3._ng_scope])
+			print("EC_FAIL: AZ2c 窗口内切到关卡：应 15+4 个且工具条范围同步（实测 %d scope=%s）" % [pk._items.size(), ed3._ng_scope])
 		pk._set_scope("chara")
-		if pk._items.size() != 26:
+		if pk._items.size() != 28:
 			fails += 1
-			print("EC_FAIL: AZ2d 角色范围应 24+2 个（实测 %d）" % pk._items.size())
+			print("EC_FAIL: AZ2d 角色范围应 24+4 个（实测 %d）" % pk._items.size())
 		pk._filter.text = "danmaku"
 		pk._rebuild()
 		if pk._items.size() != 2 or str(pk._items[0]["name"]) != "danmaku": ## danmaku+setdanmaku
@@ -462,9 +464,10 @@ func _az_flow_f2(fails: int) -> int:
 	print("AZ_FLOW2_OK")
 	return fails
 
-## 【流程 F3 20261217】代码块（if/for）——节点图交互与编辑器接线：「+代码块」/接入位置
-## （选中块=进块体·选中成员=接其后·未选=链尾）/链尾判定/换类型/编译与红琥珀框/区口拉线/
-## 命中与整块平移/拖放落定（进块·移出）/删除拼链/含块脚本存读。临时脚本进 Tests/_tmp 沙箱。
+## 【流程 F3 20261217／m206 20261219】语句节点（括号＋语块 if/for/while）——节点图交互与编辑器接线：
+## 「+语句」/接入位置（选中语句=接它第一个语块末尾·选中成员=接其后·未选=链尾）/链尾判定/换种类/
+## 编译与红琥珀框（含 warning 节点）/手动摆位（不自动排版）/圆环·连线落点（手势事件）/
+## 只断不接（删除·点线·切终点线·抓线到空白）/含语句脚本存读。临时脚本进 Tests/_tmp 沙箱。
 func _ba_flow_f3(fails: int) -> int:
 	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
 	var ed: Control = cls.new()
@@ -482,7 +485,38 @@ func _ba_flow_f3(fails: int) -> int:
 	ed._ng_demo()
 	await _aw_frames(1)
 	var n0: int = ng.nodes.size()
-	## BA1「+代码块」=新建如果块并接在链尾（示例链尾=toast）；空块体=琥珀框
+	var ids := func(arr: Array) -> PackedStringArray:
+		var o := PackedStringArray()
+		for x in arr:
+			var xd: Dictionary = x
+			o.append(("语句「%s」" % FlowScript.block_zh(FlowGraph.block_kind_of(xd))) if FlowGraph.is_block_node(xd) else str(xd.get("func_op", xd.get("id", ""))))
+		return o
+	var frm := func(n: Dictionary) -> String:
+		var p0: Dictionary = n["params"][0]
+		return str(p0.get("from", "")) + ("@" + str(p0.get("from_port", "")) if str(p0.get("from_port", "")) != "" else "")
+	var pr := func(n: Dictionary) -> Vector2:
+		return (n["pos"] as Vector2) + Vector2(24.0, 10.0)
+	var mb_ev := func(pressed: bool, p: Vector2, right := false) -> InputEventMouseButton:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_RIGHT if right else MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = p
+		ev.global_position = p
+		return ev
+	var mm_ev := func(p: Vector2) -> InputEventMouseMotion:
+		var em := InputEventMouseMotion.new()
+		em.position = p
+		em.global_position = p
+		return em
+	## 拖动手势：先把节点停到画布右下的空地（避开圆环/连线），再按下→移动到 p→松开；返回拖动中的落点
+	var drag_to := func(n: Dictionary, p: Vector2) -> Dictionary:
+		n["pos"] = Vector2(900.0, 2300.0)
+		ng._gui_input(mb_ev.call(true, pr.call(n)))
+		ng._gui_input(mm_ev.call(p))
+		var tg: Dictionary = ng._drop_target
+		ng._gui_input(mb_ev.call(false, p))
+		return tg
+	## BA1「+语句」=新建语句节点（如果）并接在链尾（示例链尾=toast）；空语块=琥珀框
 	var tail0: Dictionary = ed._ng_chain_tail()
 	ed._ng_add("blk")
 	await _aw_frames(1)
@@ -491,57 +525,86 @@ func _ba_flow_f3(fails: int) -> int:
 		if FlowGraph.is_block_node(x):
 			blk = x
 	var blk_id := str(blk.get("id", ""))
-	if blk.is_empty() or ng.nodes.size() != n0 + 1 or str((blk["params"][0] as Dictionary).get("from", "")) != str(tail0["id"]):
+	var blk_missing := blk.is_empty()
+	if blk.is_empty():
+		blk = {"id": "", "type": "blk", "blk_kind": "if", "title": "", "pos": Vector2.ZERO, "params": [{}, {}]}
+	if blk_missing or ng.nodes.size() != n0 + 1 or str((blk["params"][0] as Dictionary).get("from", "")) != str(tail0["id"]):
 		fails += 1
-		print("EC_FAIL: BA1 +代码块应新建如果块并接在链尾（n=%d）" % ng.nodes.size())
-	if FlowGraph.block_kind_of(blk) != "if" or not bool(blk.get("top_open", false)) or not ng.warn_ids.has(blk_id):
+		print("EC_FAIL: BA1 +语句应新建语句节点并接在链尾（n=%d）" % ng.nodes.size())
+	if FlowGraph.block_kind_of(blk) != "if" or not bool(blk.get("top_open", false)) or not ng.warn_ids.has(blk_id) \
+			or str(blk.get("title", "")) != "如果（if）" or str((((blk.get("params", [{}, {}]) as Array)[1]) as Dictionary).get("name", "")) != "条件":
 		fails += 1
-		print("EC_FAIL: BA1b 新块=如果·顶部开口·空块体=琥珀框（kind=%s warn=%s）" % [FlowGraph.block_kind_of(blk), str(ng.warn_ids.keys())])
-	## BA2 选中块时「+操作」=进块体首位；链尾仍是块（块体成员不算链尾下游）
+		print("EC_FAIL: BA1b 新语句节点=如果·顶部开口·空语块=琥珀框·括号「条件」（kind=%s warn=%s）" % [FlowGraph.block_kind_of(blk), str(ng.warn_ids.keys())])
+	## BA2 选中语句节点时「+操作」=接进它第一个语块（空=首位；已有成员=接在末位之后）；链尾仍是语句节点
 	ng.sel_id = blk_id
 	ed._ng_add_func_op("toast")
 	await _aw_frames(1)
 	var body: Array = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
-	var t1: Dictionary = body[0] if not body.is_empty() else {}
+	var t1: Dictionary = body[0] if not body.is_empty() else {"id": "", "params": [{}, {}], "func_op": "", "pos": Vector2.ZERO}
 	if body.size() != 1 or str(t1.get("func_op", "")) != "toast" or str(ed._ng_chain_tail().get("id", "")) != blk_id:
 		fails += 1
-		print("EC_FAIL: BA2 选中块后 +操作 应进块体首位且链尾仍=块（body=%s tail=%s）" % [str(body.size()), str(ed._ng_chain_tail().get("id", ""))])
-	## BA3 选中块体成员时「+操作」=接在该成员之后（块内）；未选中时=接在块后（链尾）
-	ng.sel_id = str(t1.get("id", ""))
+		print("EC_FAIL: BA2 选中语句节点后 +操作 应进它的第一个语块且链尾仍=语句节点（body=%s tail=%s）" % [str(body.size()), str(ed._ng_chain_tail().get("id", ""))])
+	(t1["params"][1] as Dictionary)["value"] = "低血量"
+	ng.sel_id = blk_id
 	ed._ng_add_func_op("print")
 	await _aw_frames(1)
 	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
-	var t2: Dictionary = body[1] if body.size() > 1 else {}
-	if not t2.is_empty():
-		(t2["params"][1] as Dictionary)["value"] = "y"
-	if body.size() != 2 or str(t2.get("func_op", "")) != "print":
+	var t2: Dictionary = body[1] if body.size() > 1 else {"id": "", "params": [{}, {}], "func_op": "", "pos": Vector2.ZERO}
+	(t2["params"][1] as Dictionary)["value"] = "y"
+	ng.sel_id = blk_id
+	ed._ng_add_func_op("warning")
+	await _aw_frames(1)
+	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
+	var wn: Dictionary = body[2] if body.size() > 2 else {"id": "", "params": [{}, {}], "func_op": "", "pos": Vector2.ZERO}
+	(wn["params"][1] as Dictionary)["value"] = "这里要注意"
+	if body.size() != 3 or str(t2.get("func_op", "")) != "print" or str(wn.get("func_op", "")) != "warning" \
+			or str(frm.call(t2)) != str(t1.get("id", "")) or str(frm.call(wn)) != str(t2.get("id", "")):
 		fails += 1
-		print("EC_FAIL: BA3 选中块体成员后 +操作 应接在该成员之后（body=%d）" % body.size())
+		print("EC_FAIL: BA2b 语句节点已有成员时 +操作 应接在该语块末位之后（body=%s）" % str(ids.call(body)))
+	## BA3 选中语块成员时「+操作」=接在该成员之后；未选中时=接在链尾（语句节点之后）
+	ng.sel_id = str(t2.get("id", ""))
+	ed._ng_add_func_op("cancel")
+	await _aw_frames(1)
+	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
+	if ids.call(body) != PackedStringArray(["toast", "print", "cancel", "warning"]):
+		fails += 1
+		print("EC_FAIL: BA3 选中语块成员后 +操作 应接在该成员之后（body=%s）" % str(ids.call(body)))
 	ng.sel_id = ""
 	ed._ng_add_func_op("bomb")
 	await _aw_frames(1)
 	var tail1: Dictionary = ed._ng_chain_tail()
-	if str(tail1.get("func_op", "")) != "bomb" or str((tail1["params"][0] as Dictionary).get("from", "")) != blk_id:
+	if str(tail1.get("func_op", "")) != "bomb" or str(frm.call(tail1)) != blk_id or str(ed._ng_chain_tail().get("id", "")) != str(tail1.get("id", "")):
 		fails += 1
-		print("EC_FAIL: BA3b 未选中时 +操作 应接在链尾（块后）：tail=%s from=%s" % [str(tail1.get("func_op", "")), str((tail1["params"][0] as Dictionary).get("from", ""))])
-	## BA4 换类型（右坞检查器按钮）：如果→循环→如果；头部位与标题随类型
+		print("EC_FAIL: BA3b 未选中时 +操作 应接在链尾（语句节点之后）：tail=%s from=%s" % [str(tail1.get("func_op", "")), str(frm.call(tail1))])
+	## BA4 换种类（右坞检查器按钮）：如果→循环→当…时→如果；括号位与标题随种类；if→其它=「否则」首成员接续清空、留在原处
+	var ny: String = ng.add_node("func", Vector2(2000, 900))
+	ng.set_node_op(ny, "cancel")
+	ng.try_connect(blk_id, ny, 0, FlowGraph.PORT_ELSE)
+	var ny_n: Dictionary = ng.get_node_by_id(ny)
+	var ny_pos: Vector2 = ny_n["pos"]
 	ed._ng_set_block_kind(blk_id, "for")
 	var k1 := FlowGraph.block_kind_of(blk)
 	var p1n := str((blk["params"][1] as Dictionary).get("name", ""))
+	var ny_after_for := str(frm.call(ny_n))
+	ed._ng_set_block_kind(blk_id, "while")
+	var k2 := FlowGraph.block_kind_of(blk)
+	var p2n := str((blk["params"][1] as Dictionary).get("name", ""))
+	var title2 := str(blk.get("title", ""))
 	ed._ng_set_block_kind(blk_id, "if")
 	await _aw_frames(1)
-	if k1 != "for" or p1n != "遍历" or FlowGraph.block_kind_of(blk) != "if" or str(blk.get("title", "")) != "如果（if）" \
-			or str((blk["params"][1] as Dictionary).get("name", "")) != "条件":
+	if k1 != "for" or p1n != "遍历" or ny_after_for != "" or ny_n["pos"] != ny_pos or k2 != "while" or p2n != "条件" \
+			or title2 != "当…时（while）" or FlowGraph.block_kind_of(blk) != "if" or str(blk.get("title", "")) != "如果（if）" \
+			or str((blk["params"][1] as Dictionary).get("name", "")) != "条件" or str(frm.call(blk)) != str(tail0["id"]):
 		fails += 1
-		print("EC_FAIL: BA4 代码块换类型异常 k=%s p1=%s title=%s" % [k1, p1n, str(blk.get("title", ""))])
+		print("EC_FAIL: BA4 语句节点换种类异常 k=%s/%s p=%s/%s title=%s else_from=%s" % [k1, k2, p1n, p2n, title2, ny_after_for])
+	ng.try_connect(blk_id, ny, 0, FlowGraph.PORT_ELSE) ## 复位：ny 回到「否则」首位
 	(blk["params"][1] as Dictionary)["value"] = "hp<50"
-	if not t1.is_empty():
-		(t1["params"][1] as Dictionary)["value"] = "低血量"
 	ng.sel_id = blk_id
 	ng.selection_changed.emit(blk)
 	ed._ng_on_graph_changed()
 	await _aw_frames(2)
-	## BA5 编译：块内操作进脚本（底坞伪文本 if(…){…}）；右坞零红错；检查器=代码块页
+	## BA5 编译：语块内操作进脚本（底坞伪文本 if(…){…}else{…}）；右坞零红错；检查器=语句节点页；
+	## warning 节点存在=检查面板留一条黄色警告（#warning 式）+节点琥珀框（语块里有提醒=语句节点也琥珀，与红框同规则）
 	var cmp: Dictionary = FlowGraph.compile(ng.nodes, "ba")
 	var sc: FlowScript = cmp.get("script")
 	var errs: PackedStringArray = cmp.get("errors", PackedStringArray())
@@ -552,110 +615,167 @@ func _ba_flow_f3(fails: int) -> int:
 				ptxt = sc.op_text(bi)
 	var insp_txt := ""
 	for c in ed._ng_insp_box.get_children():
-		if c is Label and str((c as Label).text).begins_with("块体「"):
-			insp_txt += str((c as Label).text) + "|"
-	if sc == null or not errs.is_empty() or sc.op_count() != 6 or not ptxt.begins_with("if(hp<50){toast(低血量);print(y)}") \
-			or not ng.error_ids.is_empty() or not insp_txt.contains("块体「则（条件成立）」：toast → print") or not insp_txt.contains("块体「否则」：（空）"):
+		if c is Label or c is Button:
+			var tx := str(c.text)
+			if tx.begins_with("语块「") or tx.begins_with("换成") or tx.begins_with("语句节点"):
+				insp_txt += tx + "|"
+	var warn_txt := ""
+	for cw in ed._ng_check_box.get_children():
+		if cw is Label and str(cw.text).begins_with("⚠"):
+			warn_txt += str(cw.text) + "|"
+	if sc == null or not errs.is_empty() or sc.op_count() != 9 or ptxt != "if(hp<50){toast(低血量);print(y);cancel();warning(这里要注意)}else{cancel()}" \
+			or not ng.error_ids.is_empty() or not ng.warn_ids.has(str(wn.get("id", ""))) or not ng.warn_ids.has(blk_id) \
+			or not insp_txt.contains("语句节点（括号＋语块起点/终点）|") or not insp_txt.contains("换成循环（for）|") \
+			or not insp_txt.contains("换成当…时（while）|") \
+			or not insp_txt.contains("语块「则（条件成立）」：toast print cancel warning|") or not insp_txt.contains("语块「否则」：cancel|") \
+			or not warn_txt.contains("⚠ 语句节点 3「如果」内 操作节点 4「warning」：您在此处标注了一项值得注意的事情：这里要注意"):
 		fails += 1
-		print("EC_FAIL: BA5 编译/检查器异常 errs=%s ops=%s text=%s insp=%s" % [str(errs), str(sc.op_count() if sc != null else -1), ptxt, insp_txt])
-	## BA5b 块内成员缺形参=红字落到该成员与块（带路径点名），别的节点不红
-	if not t2.is_empty():
-		(t2["params"][1] as Dictionary)["value"] = ""
-		ed._ng_on_graph_changed()
-		await _aw_frames(1)
-		var e_txt := ""
-		for c2 in ed._ng_check_box.get_children():
-			if c2 is Label and str((c2 as Label).text).begins_with("✕"):
-				e_txt = str((c2 as Label).text)
-		if not ng.error_ids.has(str(t2.get("id", ""))) or not ng.error_ids.has(blk_id) or ng.error_ids.has(str(tail1.get("id", ""))) \
-				or not e_txt.contains("代码块 3「如果」内 操作节点 2「print」的参数「文本」未填"):
-			fails += 1
-			print("EC_FAIL: BA5b 块内成员缺形参应红框到成员+块、红字带块路径（eids=%s e=%s）" % [str(ng.error_ids.keys()), e_txt])
-		(t2["params"][1] as Dictionary)["value"] = "y"
-		ed._ng_on_graph_changed()
-		await _aw_frames(1)
-	## BA6 区口拉线：从「则」区口连到某节点的接续槽=它成为该区域成员链首
-	var nx: String = ng.add_node("func", Vector2(900, 700))
-	ng.set_node_op(nx, "print")
-	(ng.get_node_by_id(nx)["params"][1] as Dictionary)["value"] = "z"
-	if not ng.try_connect(blk_id, nx, 0, FlowGraph.PORT_BODY):
+		print("EC_FAIL: BA5 编译/检查器/检查面板异常 errs=%s ops=%s text=%s insp=%s warn=%s" % [str(errs), str(sc.op_count() if sc != null else -1), ptxt, insp_txt, warn_txt])
+	## BA5b 语块内成员缺形参=红字落到该成员与语句节点（带路径点名——与 FlowScript 检查消息同一拼法），别的节点不红
+	(t2["params"][1] as Dictionary)["value"] = ""
+	ed._ng_on_graph_changed()
+	await _aw_frames(1)
+	var e_txt := ""
+	for c2 in ed._ng_check_box.get_children():
+		if c2 is Label and str(c2.text).begins_with("✕"):
+			e_txt = str(c2.text)
+	if not ng.error_ids.has(str(t2.get("id", ""))) or not ng.error_ids.has(blk_id) or ng.error_ids.has(str(tail1.get("id", ""))) \
+			or not e_txt.contains("语句节点 3「如果」内 操作节点 2「print」的参数「文本」未填"):
 		fails += 1
-		print("EC_FAIL: BA6 区口拉线连接失败")
+		print("EC_FAIL: BA5b 语块内成员缺形参应红框到成员+语句节点、红字带路径（eids=%s e=%s）" % [str(ng.error_ids.keys()), e_txt])
+	(t2["params"][1] as Dictionary)["value"] = "y"
+	ed._ng_on_graph_changed()
+	await _aw_frames(1)
+	## BA6 手动摆位：编辑器加节点/改参数都不重排——只有新加的节点有落点坐标，其余节点坐标一个不动；
+	## 从「语块起点」圆环拉线到节点=成为首位（原首位接在它后面）
+	var pos_before := {}
+	for x0 in ng.nodes:
+		pos_before[str(x0["id"])] = x0["pos"]
+	var nz: String = ng.add_node("func", Vector2(2400, 300))
+	ng.set_node_op(nz, "print")
+	var nz_n: Dictionary = ng.get_node_by_id(nz)
+	(nz_n["params"][1] as Dictionary)["value"] = "z"
+	ng.try_connect(blk_id, nz, 0, FlowGraph.PORT_BODY)
 	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
-	if body.size() != 3 or str(body[0].get("id", "")) != nx \
-			or str(((ng.get_node_by_id(nx)["params"][0]) as Dictionary).get("from_port", "")) != FlowGraph.PORT_BODY \
-			or ng.src_text(ng.get_node_by_id(nx), 0) != "如果·则":
+	var moved_others: Array = []
+	for x1 in ng.nodes:
+		if str(x1["id"]) != nz and x1["pos"] != pos_before.get(str(x1["id"]), x1["pos"]):
+			moved_others.append(str(x1["id"]))
+	if ids.call(body) != PackedStringArray(["print", "toast", "print", "cancel", "warning"]) or str(frm.call(nz_n)) != blk_id + "@body" \
+			or str(frm.call(t1)) != nz or ng.src_text(nz_n, 0) != "如果·则" or not moved_others.is_empty():
 		fails += 1
-		print("EC_FAIL: BA6b 新节点应成为「则」成员链首（body=%s src=%s）" % [str(body.size()), ng.src_text(ng.get_node_by_id(nx), 0)])
-	var ny: String = ng.add_node("func", Vector2(1200, 700))
-	ng.set_node_op(ny, "cancel")
-	ng.try_connect(str(tail1["id"]), ny, 0)
-	if str(((ng.get_node_by_id(ny)["params"][0]) as Dictionary).get("from_port", "?")) != "":
-		fails += 1
-		print("EC_FAIL: BA6c 接自普通节点的接续不应带块出口标记")
-	## BA7 命中：点到块体里的成员=选成员；点到块的标题行=选块；整块平移成员随动
-	FlowGraph.block_layout(ng.nodes, blk)
-	var hp: Dictionary = ng._hit_node((t1["pos"] as Vector2) + Vector2(10, 10))
-	var hb: Dictionary = ng._hit_node((blk["pos"] as Vector2) + Vector2(10, 10))
-	var before: Vector2 = t1["pos"]
-	FlowGraph.block_shift(ng.nodes, blk, Vector2(30, 20))
-	var shifted: bool = ((t1["pos"] as Vector2) - before).is_equal_approx(Vector2(30, 20))
-	FlowGraph.block_shift(ng.nodes, blk, Vector2(-30, -20))
+		print("EC_FAIL: BA6 语块起点接线/手动摆位异常 body=%s t1_from=%s moved=%s" % [str(ids.call(body)), str(frm.call(t1)), str(moved_others)])
+	## BA6b 拖动手势（按下→移动→松开）：把成员拖到远处=只改它自己的坐标；仍在语块里；外框随之延展
+	var far := Vector2(2600, 1400)
+	var tg_far: Dictionary = drag_to.call(nz_n, far)
+	var moved_others2: Array = []
+	for x2 in ng.nodes:
+		if str(x2["id"]) != nz and x2["pos"] != pos_before.get(str(x2["id"]), x2["pos"]):
+			moved_others2.append(str(x2["id"]))
 	var rs: Dictionary = FlowGraph.block_rects(ng.nodes, blk)
 	var encloses := true
 	for port0 in FlowGraph.block_regions(blk):
 		for m0 in FlowGraph.block_members(ng.nodes, blk_id, str(port0)):
-			if not (rs["frame"] as Rect2).encloses(Rect2(m0["pos"], Vector2(FlowGraph.node_w(m0, ng.nodes), FlowGraph.node_h(m0, ng.nodes)))):
+			var rr := Rect2(m0["pos"], Vector2(FlowGraph.node_w(m0, ng.nodes), FlowGraph.node_h(m0, ng.nodes)))
+			if not ((rs[str(port0)] as Dictionary)["frame"] as Rect2).encloses(rr):
 				encloses = false
-	var lpts: PackedVector2Array = ng._link_geo(blk, FlowGraph.PORT_BODY, ng.get_node_by_id(nx), 0)
-	if str(hp.get("id", "")) != str(t1.get("id", "")) or str(hb.get("id", "")) != blk_id or not shifted or not encloses \
-			or lpts.size() != 3 or lpts[0].x >= lpts[2].x or lpts[1].y != lpts[2].y:
+	var nz_in_body := not FlowGraph.membership(ng.nodes, nz_n).is_empty()
+	if (nz_n["pos"] as Vector2) != far - Vector2(24.0, 10.0) or not tg_far.is_empty() or not moved_others2.is_empty() \
+			or not encloses or not nz_in_body or str(frm.call(nz_n)) != blk_id + "@body":
 		fails += 1
-		print("EC_FAIL: BA7 命中/整块平移/几何异常 hit=%s blk=%s shifted=%s encloses=%s pts=%s" % [str(hp.get("id", "")), str(hb.get("id", "")), str(shifted), str(encloses), str(lpts)])
-	## BA8 拖放落定（_drop_node）：块外节点拖到「否则」区域=收进；再拖出块外=移出
-	var else_r: Rect2 = rs["else"]
-	var drag0: Dictionary = FlowGraph.make_node("func", Vector2(1500, 700), "ba_free")
-	FlowGraph.set_op(drag0, "cancel")
-	ng.nodes.append(drag0)
-	ng._drag_node = "ba_free"
-	ng._drag_moved = true
-	ng._drag_from_blk = {}
-	ng._drop_at = else_r.position + Vector2(40.0, 30.0)
-	ng._drop_node()
-	if str(FlowGraph.membership(ng.nodes, drag0).get("port", "")) != FlowGraph.PORT_ELSE:
+		print("EC_FAIL: BA6b 拖动成员=只动它自己、仍在语块里、外框包住成员（pos=%s tg=%s moved=%s encloses=%s）" % [str(nz_n["pos"]), str(tg_far.get("kind", "")), str(moved_others2), str(encloses)])
+	## BA7 拖放落点：终点圆环=接到语块末位；起点圆环=接到最前；顶部开口=第一个语块最前；空白=只移动
+	var nf: String = ng.add_node("func", Vector2(1200, 1600))
+	ng.set_node_op(nf, "print")
+	var nf_n: Dictionary = ng.get_node_by_id(nf)
+	(nf_n["params"][1] as Dictionary)["value"] = "w"
+	var tg_end: Dictionary = drag_to.call(nf_n, ng._end_ring(blk, FlowGraph.PORT_BODY))
+	if str(tg_end.get("kind", "")) != "end" or str(FlowGraph.block_end(ng.nodes, blk_id, FlowGraph.PORT_BODY).get("id", "")) != nf \
+			or str(frm.call(nf_n)) != str(wn.get("id", "")):
 		fails += 1
-		print("EC_FAIL: BA8 拖到「否则」区域应收进否则块体（membership=%s）" % str(FlowGraph.membership(ng.nodes, drag0)))
-	ng._drag_from_blk = FlowGraph.membership(ng.nodes, drag0)
-	ng._drag_node = "ba_free"
-	ng._drag_moved = true
-	ng._drop_at = Vector2(1600, 900)
-	ng._drop_node()
-	ng._drag_node = ""
-	ng._drag_from_blk = {}
-	if not FlowGraph.membership(ng.nodes, drag0).is_empty() or str((drag0["params"][0] as Dictionary).get("from", "")) != "":
-		fails += 1
-		print("EC_FAIL: BA8b 拖出块外=移出（接续清空；membership=%s）" % str(FlowGraph.membership(ng.nodes, drag0)))
-	## BA9 删除=拼链：删块体中间的成员=前后相接；删块=成员留在画布上、块后下游接到块的上游
-	ng.sel_id = str(t2.get("id", ""))
-	ng.delete_selected()
+		print("EC_FAIL: BA7 拖到「语块终点」圆环=接到该语块末位（tg=%s end=%s）" % [str(tg_end.get("kind", "")), str(ids.call(FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)))])
+	var tg_start: Dictionary = drag_to.call(nf_n, ng._start_ring(blk, FlowGraph.PORT_BODY))
 	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
-	var ids_ok := body.size() == 2 and str(body[0].get("id", "")) == nx and str(body[1].get("id", "")) == str(t1.get("id", ""))
-	var prev_of_blk := str((blk["params"][0] as Dictionary).get("from", ""))
+	if str(tg_start.get("kind", "")) != "start" or body.is_empty() or str(body[0].get("id", "")) != nf or str(frm.call(nf_n)) != blk_id + "@body" or str(frm.call(nz_n)) != nf:
+		fails += 1
+		print("EC_FAIL: BA7b 拖到「语块起点」圆环=接到该语块最前（tg=%s body=%s）" % [str(tg_start.get("kind", "")), str(ids.call(body))])
+	var p_open: Vector2 = (FlowGraph.block_rects(ng.nodes, blk)["open"] as Rect2).get_center()
+	var tg_open: Dictionary = drag_to.call(ny_n, p_open)
+	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
+	if str(tg_open.get("kind", "")) != "open" or body.is_empty() or str(body[0].get("id", "")) != ny or str(frm.call(ny_n)) != blk_id + "@body" \
+			or not FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_ELSE).is_empty() or str(frm.call(nf_n)) != ny:
+		fails += 1
+		print("EC_FAIL: BA7c 拖到顶部开口=接到第一个语块最前（tg=%s body=%s）" % [str(tg_open.get("kind", "")), str(ids.call(body))])
+	var digest1 := FlowGraph.semantic_digest(ng.nodes)
+	var tg_blank: Dictionary = drag_to.call(ny_n, Vector2(3000, 1800))
+	if not tg_blank.is_empty() or FlowGraph.semantic_digest(ng.nodes) != digest1 or str(frm.call(ny_n)) != blk_id + "@body":
+		fails += 1
+		print("EC_FAIL: BA7d 拖到空白处=只移动（不改任何线；要移出语块请点线/切断/抓线到空白）（tg=%s）" % str(tg_blank))
+	## BA8 连线落点：拖到一条接续连线上=插进那条线（上游→它→原下游）
+	var w_t12 := {"src": t1, "port": "", "dst": t2, "pi": 0, "region": ""}
+	var pts12: PackedVector2Array = ng._link_geo(w_t12)
+	var p_wire := Vector2((pts12[0].x + pts12[1].x) / 2.0, pts12[0].y)
+	var lw: Dictionary = ng._wire_at(p_wire)
+	var lcompat: Dictionary = ng._line_at(p_wire)
+	var nf2: String = ng.add_node("func", Vector2(1200, 1900))
+	ng.set_node_op(nf2, "print")
+	var nf2_n: Dictionary = ng.get_node_by_id(nf2)
+	(nf2_n["params"][1] as Dictionary)["value"] = "v"
+	var tg_wire: Dictionary = drag_to.call(nf2_n, p_wire)
+	if str(((lw.get("src", {}) as Dictionary)).get("id", "")) != str(t1.get("id", "")) or str(lcompat.get("old_from", "")) != str(t1.get("id", "")) \
+			or str(lcompat.get("to_id", "")) != str(t2.get("id", "")) or str(tg_wire.get("kind", "")) != "wire" \
+			or str(frm.call(nf2_n)) != str(t1.get("id", "")) or str(frm.call(t2)) != nf2:
+		fails += 1
+		print("EC_FAIL: BA8 拖到接续连线上=插进那条线（lw=%s compat=%s tg=%s）" % [str((lw["src"] as Dictionary).get("id", "")), str(lcompat), str(tg_wire.get("kind", ""))])
+	## BA9 只断不接（作者 20261219）：右键点线=只断这一条；切终点线=末位成员离开语块；
+	## 抓线重连到空白=断开；删除节点/语句节点=指向它的线全清、下游保持断开（不自动接到别处）
+	var w_nf2_t2 := {"src": nf2_n, "port": "", "dst": t2, "pi": 0, "region": ""}
+	var pts2: PackedVector2Array = ng._link_geo(w_nf2_t2)
+	var p_cut := Vector2((pts2[0].x + pts2[1].x) / 2.0, pts2[0].y)
+	ng._gui_input(mb_ev.call(true, p_cut, true))
+	ng._gui_input(mb_ev.call(false, p_cut, true))
+	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
+	if body.is_empty() or str(frm.call(t2)) != "" or str(frm.call(nf2_n)) != str(t1.get("id", "")) or str(frm.call(nz_n)) != nf \
+			or ids.call(body) != PackedStringArray(["cancel", "print", "print", "toast", "print"]):
+		fails += 1
+		print("EC_FAIL: BA9 右键点线=只断这一条（上游不动、被断节点其后的链不拆）（body=%s）" % str(ids.call(body)))
+	ng.unlink(blk_id, -1, FlowGraph.PORT_BODY)
+	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
+	if str(frm.call(nf2_n)) != "" or ids.call(body) != PackedStringArray(["cancel", "print", "print", "toast"]):
+		fails += 1
+		print("EC_FAIL: BA9b 切「语块终点」线=末位成员离开语块（body=%s）" % str(ids.call(body)))
+	var w_ny_nf := {"src": ny_n, "port": "", "dst": nf_n, "pi": 0, "region": ""}
+	var pts3: PackedVector2Array = ng._link_geo(w_ny_nf)
+	var p_grab := Vector2((pts3[0].x + pts3[1].x) / 2.0, pts3[0].y)
+	ng._gui_input(mb_ev.call(true, p_grab))
+	var rew: Dictionary = ng._rewire
+	ng._gui_input(mb_ev.call(false, Vector2(4000, 4000)))
+	body = FlowGraph.block_members(ng.nodes, blk_id, FlowGraph.PORT_BODY)
+	if str(rew.get("to_id", "")) != nf or str(rew.get("old_from", "")) != ny or str(frm.call(nf_n)) != "" \
+			or ids.call(body) != PackedStringArray(["cancel"]) or not FlowGraph.membership(ng.nodes, nf_n).is_empty() \
+			or str(frm.call(nz_n)) != nf:
+		fails += 1
+		print("EC_FAIL: BA9c 抓线重连到空白=断开这一条（body=%s rew=%s）" % [str(ids.call(body)), str(rew)])
+	var n_before: int = ng.nodes.size()
+	ng.sel_id = nf
+	ng.delete_selected()
+	if ng.nodes.size() != n_before - 1 or str(frm.call(nz_n)) != "" or str(frm.call(ny_n)) != blk_id + "@body":
+		fails += 1
+		print("EC_FAIL: BA9d 删除语块内节点=指向它的线清空，上游不再接别人（nz_from=%s）" % str(frm.call(nz_n)))
+	var ny_pos2: Vector2 = ny_n["pos"]
 	ng.sel_id = blk_id
 	ng.delete_selected()
-	var bomb_n: Dictionary = {} ## 块后下游=bomb（其后还有 BA6c 接的 cancel——链尾不是它）
-	for b0 in ng.nodes:
-		if str((b0 as Dictionary).get("func_op", "")) == "bomb":
-			bomb_n = b0
-	if not ids_ok or str(bomb_n.get("func_op", "")) != "bomb" or str((bomb_n["params"][0] as Dictionary).get("from", "")) != prev_of_blk \
-			or not FlowGraph.membership(ng.nodes, t1).is_empty() or str((t1["params"][0] as Dictionary).get("from", "")) != nx \
-			or str(((ng.get_node_by_id(nx)["params"][0]) as Dictionary).get("from", "")) != "":
+	if ng.nodes.size() != n_before - 2 or str(frm.call(ny_n)) != "" or str(frm.call(tail1)) != "" \
+			or str(ed._ng_chain_tail().get("id", "")) != str(tail0.get("id", "")) or ny_n["pos"] != ny_pos2 \
+			or FlowGraph.successors(ng.nodes, str(tail0["id"]), "").size() != 0:
 		fails += 1
-		print("EC_FAIL: BA9 删除拼链异常 ids_ok=%s tail=%s from=%s prev=%s" % [str(ids_ok), str(bomb_n.get("func_op", "")), str((bomb_n["params"][0] as Dictionary).get("from", "")), prev_of_blk])
-	## BA10 含代码块脚本存读往返（沙箱）
+		print("EC_FAIL: BA9e 删除语句节点=成员留在原处、语句后的下游不被接到语句的上游（bomb_from=%s tail=%s）" % [str(frm.call(tail1)), str(ed._ng_chain_tail().get("func_op", ""))])
+	## BA10 含语句节点（while）+warning 的脚本存读往返（沙箱）
 	var sc2 := FlowScript.make("ba_rt", "l_starter", {}, [
 		FlowScript.make_block("if", ["hp<50"], [{"op": "toast", "args": ["低"]}]),
-		FlowScript.make_block("for", ["3"], [{"op": "print", "args": ["i"]}]),
+		FlowScript.make_block("for", ["enemies()"], [{"op": "print", "args": ["x"]}]),
+		FlowScript.make_block("while", ["life>0"], [{"op": "bonus", "args": ["1"]}]),
+		{"op": "warning", "args": ["备忘"]},
 		{"op": "bomb", "args": ["1"]}])
 	var w2: Dictionary = FlowScriptStore.write_graph("ba_rt", FlowGraph.nodes_from_script(sc2))
 	var g2: Dictionary = FlowScriptStore.read_graph("ba_rt")
@@ -663,7 +783,7 @@ func _ba_flow_f3(fails: int) -> int:
 	if not bool(w2.get("ok", false)) or back2 == null or back2.to_dict() != sc2.to_dict() \
 			or str(FlowScriptStore.path_of("ba_rt")).begins_with(sb + "/") == false:
 		fails += 1
-		print("EC_FAIL: BA10 含代码块脚本存读往返不一致/未进沙箱 msg=%s path=%s" % [str(w2.get("msg", "")), FlowScriptStore.path_of("ba_rt")])
+		print("EC_FAIL: BA10 含语句节点脚本存读往返不一致/未进沙箱 msg=%s path=%s" % [str(w2.get("msg", "")), FlowScriptStore.path_of("ba_rt")])
 	FlowScriptStore.delete("ba_rt")
 	FlowScriptStore.dir_override = ""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://" + sb))
@@ -880,6 +1000,10 @@ func _aw_layout(fails: int) -> int:
 	return fails
 
 func _ready() -> void:
+	## 看门狗：探针中途因脚本错误中止时 _ready 不会再走到 quit——到点强制退出并报出来（m206）
+	get_tree().create_timer(900.0).timeout.connect(func() -> void:
+		print("EC_FAIL: 看门狗——探针 900 秒未结束（中途脚本错误？）")
+		get_tree().quit(2))
 	var fails := 0
 	## A. 编辑器脚本健康
 	var ed := load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
@@ -1485,6 +1609,48 @@ func _ready() -> void:
 			fails += 1
 			print("EC_FAIL: AC2b chapter_preview 内嵌 stage/flow 初始化失败")
 		cp_ac.queue_free()
+	## BB【m206】章节预览的结构化执行器（chapter_preview._on_flow_script——预览与实机同一套语句语义）：
+	## while 每圈重新取关卡状态／条件恒成立=跑满上限并字幕提示一次／warning 节点不做任何事／
+	## display 字幕提示／for(角色选择器)=预览无角色实体→语块执行 1 次并提示一次／for(数字)=重复 N 次
+	var cp_cls_bb: GDScript = load(THXKit.kpath("res://addons/thx_gamekit/editor/ui_v2/chapter_preview.gd"))
+	var cp_bb: Node2D = cp_cls_bb.new()
+	cp_bb.setup([{"id": "ch_ec_bb", "name": "BB测试", "order": "1", "entrance_clips": "", "chars": "", "local_triggers": ""}], 0, {}, 0)
+	add_child(cp_bb)
+	await get_tree().process_frame
+	var bb_sl0: int = LevelState.start_lives
+	var bb_lv0: int = LevelState.lives
+	var bb_sc0: int = LevelState.score
+	var bb_bs0: Dictionary = BehaviorScore._scores.duplicate(true)
+	BehaviorScore.clear()
+	BehaviorScore._scores.clear()
+	BehaviorScore._display.clear()
+	LevelState.start_lives = 2
+	LevelState.reset()
+	var bb_ok := cp_bb.flow != null
+	cp_bb._on_flow_script(FlowScript.make("bb_w", "l_starter", {}, [FlowScript.make_block("while", ["life<5"], [{"op": "extend", "args": ["1"]}])]), "starter", "script:bb_w:starter", {})
+	bb_ok = bb_ok and LevelState.lives == 5
+	cp_bb._on_flow_script(FlowScript.make("bb_c", "l_starter", {}, [FlowScript.make_block("while", ["life>0"], [{"op": "bonus", "args": ["1"]}])]), "starter", "script:bb_c:starter", {})
+	bb_ok = bb_ok and LevelState.score == 256 and str(cp_bb._last_toast).contains("跑满 256 次")
+	var bb_base: int = LevelState.score
+	cp_bb._last_toast = ""
+	cp_bb._on_flow_script(FlowScript.make("bb_n", "l_starter", {}, [{"op": "warning", "args": ["备忘"]}]), "starter", "script:bb_n:starter", {})
+	bb_ok = bb_ok and str(cp_bb._last_toast) == "" and LevelState.score == bb_base and LevelState.lives == 5
+	cp_bb._on_flow_script(FlowScript.make("bb_d", "l_starter", {}, [{"op": "display", "args": ["(40,40,8)", "预览文字", ""]}]), "starter", "script:bb_d:starter", {})
+	bb_ok = bb_ok and str(cp_bb._last_toast).begins_with("display[(40,40,8)]：预览文字")
+	cp_bb._on_flow_script(FlowScript.make("bb_f", "l_starter", {}, [FlowScript.make_block("for", ["enemies()"], [{"op": "bonus", "args": ["1"]}])]), "starter", "script:bb_f:starter", {})
+	bb_ok = bb_ok and LevelState.score == bb_base + 1 and cp_bb._unimpl_seen.has("script:bb_f:starter|for|enemies()")
+	cp_bb._on_flow_script(FlowScript.make("bb_r", "l_starter", {}, [
+		FlowScript.make_block("for", ["3"], [FlowScript.make_block("if", ["i>=1"], [{"op": "bonus", "args": ["2"]}])]),
+		FlowScript.make_block("if", ["life>99"], [{"op": "bonus", "args": ["99"]}])]), "starter", "script:bb_r:starter", {})
+	bb_ok = bb_ok and LevelState.score == bb_base + 5
+	if not bb_ok:
+		fails += 1
+		print("EC_FAIL: BB 预览执行器异常 lives=%d score=%d toast=%s" % [LevelState.lives, LevelState.score, str(cp_bb._last_toast)])
+	LevelState.start_lives = bb_sl0
+	LevelState.lives = bb_lv0
+	LevelState.score = bb_sc0
+	BehaviorScore._scores = bb_bs0
+	cp_bb.queue_free()
 	## AC3 A9 分流导出实测（关卡包 role=level + 共用包 public.thxe role=public）
 	var a9_dir := ProjectSettings.globalize_path("res://Tests/_ec_a9_tmp")
 	DirAccess.make_dir_recursive_absolute(a9_dir)
