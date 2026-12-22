@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "enabled": true,
+  "options": {
+    "mode": "soft",
+    "ciGuard": "off"
+  },
+  "backup": {},
+  "updatedAt": "2026-12-22T05:04:42.670Z"
+}

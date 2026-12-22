@@ -1,5 +1,9 @@
 # THX75 · 东方无欲拾食纪
 
+<!-- no-claude-badge:start -->
+[![Anthropic Claude: Opted Out](https://img.shields.io/badge/Anthropic_Claude-Opted_Out-dc2626.svg)](./CLAUDE.md)
+<!-- no-claude-badge:end -->
+
 弹幕决斗游戏（东方 Project 二创）+ **THXGameKit** 开源弹幕引擎内核（`addons/thxgamekit/kit`）。
 引擎：Godot 4.7.2 ｜ 平台：Windows（GDExtension C++ 热路径加速）
 
