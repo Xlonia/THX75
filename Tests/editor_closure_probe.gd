@@ -1540,8 +1540,7 @@ func _ready() -> void:
 	if "_make_tool_mini" not in edsrc6 and "_make_tool_mini" not in (ed as GDScript).source_code:
 		fails += 1
 		print("EC_FAIL: Z3 底坞缺变量/运算迷你窗")
-	if 'w.tooltip_text = "%s
-%s"' not in (ed as GDScript).source_code:
+	if 'w.tooltip_text = "%s\\n%s"' not in (ed as GDScript).source_code: ## 【m207】needle=字面转义（单行·行尾无关——kit 源码已单行化）
 		fails += 1
 		print("EC_FAIL: Z4 参数框缺悬停注释（tooltip 全覆盖）")
 	## AA【m161】工具窗分派/注释扩充/A7 预览副本/自机狙测试章
