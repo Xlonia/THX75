@@ -450,6 +450,14 @@ func _run_all() -> void:
 	_ck(arena._level_labels.has("200.0,100.0,0"), "I12d 解除条件留空=常驻（检查不清除）")
 	arena._level_display("(200,100,0)", "")
 	_ck(not arena._level_labels.has("200.0,100.0,0"), "I12e 清场：留空字符串=清除照常")
+## I13【m208】数值类形参表达式求值（查询/运算/常量节点编译出的表达式在此生效）
+	var i13_sc0: int = LevelState.score
+	arena._chapter_op("bonus(life*10)", "", "script:t:starter")
+	_ck(LevelState.score == i13_sc0 + 50, "I13a 数值形参表达式：bonus(life*10)→残机 5×10=+50（实得 +%d）" % (LevelState.score - i13_sc0))
+	arena._chapter_op("bonus(1+1)", "", "script:t:starter")
+	_ck(LevelState.score == i13_sc0 + 52, "I13b 纯算式：bonus(1+1)=+2（累计 50+2）")
+	arena._chapter_op("bonus(3)", "", "script:t:starter")
+	_ck(LevelState.score == i13_sc0 + 55, "I13c 合法数字直通（零开销路径）：bonus(3)=+3（累计 52+3）")
 ## I12f【m207】文本路径 display 四形参：解除条件落 meta
 	arena._chapter_op("display((200，100，0),脚本文字,os-simsun,1==1)", "", "script:t:starter") ## 位置内=全角逗号（策划案书写；半角逗号是形参分隔符）
 	var l12f: Label = arena._level_labels.get("200.0,100.0,0")

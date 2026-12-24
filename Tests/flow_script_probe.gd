@@ -674,5 +674,41 @@ func _ready() -> void:
 		and FlowGraph.label(t13_b11) == "语句节点 1「当…时」",
 		"FS13x 结构错（新措辞）+ while 语句节点编译——实测 %s" % " ‖ ".join(PackedStringArray(t13_se)))
 
+		## ========== FS14【m208】数据节点（q 查询/op 运算/cst 常量）＋递归表达式编译＋choices ==========
+	var t14_q: Dictionary = FlowGraph.make_node("q", Vector2(0, 0), "q1")
+	var t14_op: Dictionary = FlowGraph.make_node("op", Vector2(0, 0), "o1")
+	var t14_c: Dictionary = FlowGraph.make_node("cst", Vector2(0, 0), "c1")
+	_chk(str(t14_q.get("out_dtype")) == "num" and str(t14_op.get("out_dtype")) == "num"
+		and FlowGraph.node_rect(t14_q).size.x == FlowGraph.WEDGE_W
+		and str(FlowGraph.query_zh("life")) == "残机数量" and FlowGraph.QUERY_ITEMS.size() >= 19,
+		"FS14a 数据节点三件（q 查询/op 运算/cst 常量）：out_dtype=num、楔形宽、查询目录（含「残机数量」等 19+ 项）")
+	(t14_q["params"][0] as Dictionary)["value"] = "life"
+	(t14_op["params"][0] as Dictionary)["value"] = "3"
+	(t14_op["params"][1] as Dictionary)["value"] = "*"
+	(t14_op["params"][2] as Dictionary)["value"] = "10"
+	(t14_c["params"][0] as Dictionary)["value"] = "self"
+	var t14_errs: Array = []
+	_chk(FlowGraph.expr_of(t14_q, {}, t14_errs, 0) == "life" and FlowGraph.expr_of(t14_op, {}, t14_errs, 0) == "(3 * 10)"
+		and FlowGraph.expr_of(t14_c, {}, t14_errs, 0) == "self",
+		"FS14b expr_of：q=目录键、op=括号包裹运算式、cst=原样文本（self 裸名）")
+	## 嵌套递归：op 的左操作数接 q（from 线）→展开=「(life * 10)」
+	(t14_op["params"][0] as Dictionary)["from"] = "q1"
+	var t14_by := {"q1": t14_q}
+	_chk(FlowGraph.expr_of(t14_op, t14_by, t14_errs, 0) == "(life * 10)",
+		"FS14c expr_of 递归：值槽外供线=取上游数据节点的表达式（op 左=q(life)→(life * 10)）")
+	var t14_prop: Dictionary = FlowGraph.make_node("prop", Vector2(0, 0), "p1")
+	((t14_prop["params"][0] as Dictionary))["from"] = "o1"
+	(t14_prop["params"][1] as Dictionary)["value"] = ">="
+	(t14_prop["params"][2] as Dictionary)["value"] = "50"
+	var t14_by2 := {"o1": t14_op, "q1": t14_q} ## 递归链全环境：prop→op→q
+	_chk(FlowGraph.expr_of(t14_prop, t14_by2, t14_errs, 0) == "((life * 10) >= 50)",
+		"FS14d 命题嵌套递归：左式=运算节点输出→((life * 10) >= 50)")
+	var t14_stop: Array = FlowSignature.params_of("stop")
+	var t14_has_ch: bool = false
+	for t14_sp in t14_stop:
+		if (t14_sp as Dictionary).has("choices"):
+			t14_has_ch = true
+	_chk(t14_has_ch and (FlowGraph.prop_params()[1] as Dictionary).has("choices"),
+		"FS14e choices 元数据：stop 方向轴/命题比较符带下拉目录（列式选取）")
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)

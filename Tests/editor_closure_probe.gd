@@ -685,6 +685,11 @@ func _ba_flow_f3(fails: int) -> int:
 			moved_others2.append(str(x2["id"]))
 	var rs: Dictionary = FlowGraph.block_rects(ng.nodes, blk)
 	var encloses := true
+	var dbg_mems := ""
+	for port9 in FlowGraph.block_regions(blk):
+		for m9 in FlowGraph.block_members(ng.nodes, blk_id, str(port9)):
+			var rr9 := Rect2(m9["pos"], Vector2(FlowGraph.node_w(m9, ng.nodes), FlowGraph.node_h(m9, ng.nodes)))
+			dbg_mems += "%s@%s hw=%s " % [str(m9.get("id", "")), str(m9["pos"]), str(rr9.size)]
 	for port0 in FlowGraph.block_regions(blk):
 		for m0 in FlowGraph.block_members(ng.nodes, blk_id, str(port0)):
 			var rr := Rect2(m0["pos"], Vector2(FlowGraph.node_w(m0, ng.nodes), FlowGraph.node_h(m0, ng.nodes)))
@@ -695,6 +700,7 @@ func _ba_flow_f3(fails: int) -> int:
 			or not encloses or not nz_in_body or str(frm.call(nz_n)) != blk_id + "@body":
 		fails += 1
 		print("EC_FAIL: BA6b 拖动成员=只动它自己、仍在语块里、外框包住成员（pos=%s tg=%s moved=%s encloses=%s）" % [str(nz_n["pos"]), str(tg_far.get("kind", "")), str(moved_others2), str(encloses)])
+		print("BA6bDBG 框=", str(rs["frame"]), " 成员=", dbg_mems)
 	## BA7 拖放落点：终点圆环=接到语块末位；起点圆环=接到最前；顶部开口=第一个语块最前；空白=只移动
 	var nf: String = ng.add_node("func", Vector2(1200, 1600))
 	ng.set_node_op(nf, "print")
@@ -781,7 +787,94 @@ func _ba_flow_f3(fails: int) -> int:
 			or FlowGraph.successors(ng.nodes, str(tail0["id"]), "").size() != 0:
 		fails += 1
 		print("EC_FAIL: BA9e 删除语句节点=成员留在原处、语句后的下游不被接到语句的上游（bomb_from=%s tail=%s）" % [str(frm.call(tail1)), str(ed._ng_chain_tail().get("func_op", ""))])
-	## BA11【m207·作者裁定2/3】无选取加节点=单独成节点（不自动接链尾）；新建与空白落点=40px 网格取值
+	## BC【m208·作者 20261224】数据节点三件＋画布 pan/zoom＋单击内联编辑＋choices 下拉
+	ed._ng.sel_id = ""
+	var bc_n0: int = ng.nodes.size()
+	ed._ng_add("q")
+	ed._ng_add("op")
+	ed._ng_add("cst")
+	var bc_q: Dictionary = ng.nodes[ng.nodes.size() - 3] if ng.nodes.size() == bc_n0 + 3 else {}
+	var bc_op: Dictionary = ng.nodes[ng.nodes.size() - 2] if ng.nodes.size() == bc_n0 + 3 else {}
+	var bc_cst: Dictionary = ng.nodes[ng.nodes.size() - 1] if ng.nodes.size() == bc_n0 + 3 else {}
+	var bc_ok := not bc_q.is_empty() and not bc_op.is_empty() and str(bc_q.get("type", "")) == "q" \
+		and str(bc_op.get("type", "")) == "op" and is_equal_approx(FlowGraph.node_rect(bc_q).size.x, FlowGraph.WEDGE_W)
+	if not bc_ok:
+		fails += 1
+		print("EC_FAIL: BC1 +查询/+运算/+常量 三按钮=数据节点落图（q=%s op=%s）" % [str(bc_q.get("type", "")), str(bc_op.get("type", ""))])
+	## BC4【m208】单击 value 槽=行内编辑（去双击）——先把 op/cst 挪开（叠放时点击命中的是顶层节点）
+	drag_to.call(bc_op, Vector2(3000, 2000))
+	drag_to.call(bc_cst, Vector2(3000, 2200))
+	var bc4_pos: Vector2 = ng._param_slot_rect(bc_q, 0).position + Vector2(122, 8) ## 槽行右端（值框区）
+	ng._gui_input(mb_ev.call(true, bc4_pos))
+	ng._gui_input(mb_ev.call(false, bc4_pos))
+	if ng._param_edit.is_empty():
+		fails += 1
+		print("EC_FAIL: BC4a 单击 value 槽应打开行内编辑（点=%s 槽=%s）" % [str(bc4_pos), str(ng._param_slot_rect(bc_q, 0))])
+	else:
+		var bc4_ctl: Control = ng._param_edit["le"]
+		if str(bc4_ctl.get_class()) != "OptionButton":
+			fails += 1
+			print("EC_FAIL: BC4b choices 槽行内编辑应=下拉选框（实测 %s）" % bc4_ctl.get_class())
+	## LineEdit 路径用 cst（无 choices）——先把 cst 挪回附近再单击
+	var bc4c_pos: Vector2 = ng._param_slot_rect(bc_cst, 0).position + Vector2(122, 8)
+	ng._gui_input(mb_ev.call(true, bc4c_pos))
+	ng._gui_input(mb_ev.call(false, bc4c_pos))
+	var bc4_le: Control = ng._param_edit["le"]
+	if str(bc4_le.get_class()) != "LineEdit":
+		fails += 1
+		print("EC_FAIL: BC4c cst 行内编辑应=LineEdit（实测 %s）" % bc4_le.get_class())
+	else:
+		bc4_le.text = "allhp"
+		ng._commit_param_editor()
+		if str((bc_cst["params"][0] as Dictionary).get("value", "")) != "allhp":
+			fails += 1
+			print("EC_FAIL: BC4d 提交后 cst 值应=allhp（实测 %s）" % str((bc_cst["params"][0] as Dictionary).get("value", "")))
+## 连接：op 左操作数 ← q（值槽外供线）→编译展开=(life * 10)
+	(bc_q["params"][0] as Dictionary)["value"] = "life" ## 查询目录选「残机数量」
+	(bc_op["params"][0] as Dictionary)["value"] = "3"
+	(bc_op["params"][2] as Dictionary)["value"] = "10"
+	(bc_op["params"][1] as Dictionary)["value"] = "*" ## 运算符=乘（下拉目录选）
+	if ng.try_connect(str(bc_q.get("id", "")), str(bc_op.get("id", "")), 0, ""):
+		var bc_txt: String = FlowGraph.expr_of(bc_op, FlowGraph._index(ng.nodes), [], 0)
+		if bc_txt != "(life * 10)":
+			fails += 1
+			print("EC_FAIL: BC2 数据线求值展开应=(life * 10)（实测 %s）" % bc_txt)
+	else:
+		fails += 1
+		print("EC_FAIL: BC2b q→op 左操作数 连线失败（dtype 校验）")
+	## 画布 pan/zoom：滚轮缩放+中键拖动（合成手势）
+	var z0: float = ng.view_zoom
+	var o0: Vector2 = ng.view_off
+	ng._gui_input(mm_ev.call(Vector2(400, 300)))
+	ng._gui_input(mb_ev.call(false, Vector2(400, 300)))
+	ng._gui_input(mb_ev.call(true, Vector2(400, 300)))
+	var wv_evt := InputEventMouseButton.new()
+	wv_evt.button_index = MOUSE_BUTTON_WHEEL_UP
+	wv_evt.pressed = true
+	wv_evt.position = Vector2(400, 300)
+	ng._gui_input(wv_evt)
+	var z1: float = ng.view_zoom
+	var mbe := InputEventMouseButton.new()
+	mbe.button_index = MOUSE_BUTTON_MIDDLE
+	mbe.pressed = true
+	mbe.position = Vector2(400, 300)
+	ng._gui_input(mbe)
+	var o1: Vector2 = ng.view_off ## pan 前基线（wheel 已改过 view_off——只断言 pan 自身差）
+	var mme := InputEventMouseMotion.new()
+	mme.position = Vector2(460, 340)
+	ng._gui_input(mme)
+	var mbe2 := InputEventMouseButton.new()
+	mbe2.button_index = MOUSE_BUTTON_MIDDLE
+	mbe2.pressed = false
+	mbe2.position = Vector2(460, 340)
+	ng._gui_input(mbe2)
+	var pan_dx: Vector2 = ng.view_off - o1
+	if not (z1 > z0 + 0.05) or pan_dx.length() < 30.0 or not ng._pan_active == false:
+		fails += 1
+		print("EC_FAIL: BC3 中键拖动=平移画布+空地滚轮=缩放（zoom %.2f→%.2f off 差 %s）" % [z0, z1, str(pan_dx)])
+	ng.view_zoom = 1.0
+	ng.view_off = Vector2.ZERO
+	ng.queue_redraw()
 	ng.sel_id = ""
 	var n_cnt0: int = ng.nodes.size()
 	ed._ng_add_func_op("toast")
