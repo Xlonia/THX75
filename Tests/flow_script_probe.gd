@@ -259,20 +259,20 @@ func _ready() -> void:
 				t10_o_total += 1
 				t10_o_seen[str(t10_on0)] = true
 	var t10_lv_non_blk: Array = OpLevels.names().filter(func(x): return not FlowSignature.BLOCK_OPS.has(str(x)))
-	_chk(t10_o_total == 47 and t10_o_seen.size() == 45 and t10_lv_non_blk.size() == 45,
-		"FS10d 角色/章节/关卡三范围的操作分组（不含语句节点）=45 个且不重复（44+通用流程 warning·三范围共 47 次；实测 %d/%d/%d）" % [t10_lv_non_blk.size(), t10_o_total, t10_o_seen.size()])
+	_chk(t10_o_total == 49 and t10_o_seen.size() == 47 and t10_lv_non_blk.size() == 47,
+		"FS10d 角色/章节/关卡三范围的操作分组（不含语句节点）=47 个且不重复（46+通用流程 warning·m207+setloot/droploot·三范围共 49 次；实测 %d/%d/%d）" % [t10_lv_non_blk.size(), t10_o_total, t10_o_seen.size()])
 	_chk(t10_blk_scopes.size() == 3 and t10_blk_scopes == (["chara", "chapter", "level"] as Array),
 		"FS10d2 语句节点分组（if/for/while）出现在全部三个范围的操作菜单里（实测 %s）" % str(t10_blk_scopes))
 	var t10_sp_ops: Array = FlowSignature.op_names("spell")
-	_chk(t10_sp_ops.size() == 24 and str(t10_sp_ops[0]) == "svgresign" and t10_sp_ops.has("clean") and t10_sp_ops.has("toast"),
-		"FS10e 符卡范围=角色级 24 个（符卡的操作排前）")
+	_chk(t10_sp_ops.size() == 26 and str(t10_sp_ops[0]) == "svgresign" and t10_sp_ops.has("clean") and t10_sp_ops.has("toast"),
+		"FS10e 符卡范围=角色级 26 个（符卡的操作排前·m207+setloot/droploot）")
 	var t10_f_has_lv := false
 	var t10_f_cnt := 0
 	for t10_fo0 in FlowSignature.op_names("field"):
 		t10_f_cnt += 1
 		if OpLevels.level_of(str(t10_fo0)) == PresetTriggers.LV_LEVEL:
 			t10_f_has_lv = true
-	_chk(not t10_f_has_lv and t10_f_cnt == 29, "FS10f 场地范围=章节 5+角色 24，不含关卡操作（批复 4）")
+	_chk(not t10_f_has_lv and t10_f_cnt == 31, "FS10f 场地范围=章节 5+角色 26（m207），不含关卡操作（批复 4）")
 	var t10_doc_missing: Array = []
 	for t10_dn0 in OpLevels.names():
 		var t10_ddoc := FlowSignature.doc_of(str(t10_dn0))
@@ -334,8 +334,8 @@ func _ready() -> void:
 	## ========== FS11【流程 F3/m206】语句节点（括号＋语块 if/for/while）+ 关卡操作形参登记 ==========
 	_chk(FlowSignature.has_signature("graze") and FlowSignature.params_of("graze").size() == 1
 		and FlowSignature.params_of("miss").is_empty() and FlowSignature.params_of("dialog").size() == 2
-		and FlowSignature.params_of("settempo").size() == 4 and FlowSignature.params_of("display").size() == 3,
-		"FS11a 关卡操作按策划案形参登记（graze 1／miss 0／dialog 2／settempo 4／display 3＝位置,字符串,字体）")
+		and FlowSignature.params_of("settempo").size() == 4 and FlowSignature.params_of("display").size() == 4,
+		"FS11a 关卡操作按策划案形参登记（graze 1／miss 0／dialog 2／settempo 4／display 4＝位置,字符串,字体,解除条件·m207）")
 	var t11_nosig: Array = []
 	for t11_op0 in FlowSignature.op_names("level"):
 		if not FlowSignature.has_signature(str(t11_op0)):
@@ -363,14 +363,14 @@ func _ready() -> void:
 			t11_gbad.append(str(t11_sc0))
 	_chk(t11_gbad.is_empty(), "FS11f 五个范围的菜单末尾都有通用流程组与语句节点组（缺：%s）" % str(t11_gbad))
 	var t11_blk := FlowScript.make_block("if", ["hp<50"], [{"op": "toast", "args": ["低血量"]},
-		FlowScript.make_block("for", ["enemies()"], [{"op": "damage", "args": ["", "1"]}])],
+		FlowScript.make_block("for", ["enemies"], [{"op": "damage", "args": ["", "1"]}])],
 		[{"op": "print", "args": ["满血"]}])
 	var t11_sc := FlowScript.make("t11", "movetick", {}, [t11_blk, {"op": "bomb", "args": ["1"]}])
 	var t11_back := FlowScript.from_dict(JSON.parse_string(JSON.stringify(t11_sc.to_dict())))
 	_chk(t11_back.to_dict() == t11_sc.to_dict() and t11_sc.op_count() == 6 and t11_back.op_count() == 6,
 		"FS11g 代码块 to_dict→JSON→from_dict 往返不变（节点数 6：if+toast+for+damage+print+bomb）")
 	var t11_wt := FlowScript.make("t11w", "movetick", {}, [FlowScript.make_block("while", ["graze<3"], [{"op": "graze", "args": [""]}])])
-	_chk(t11_sc.op_text(0) == "if(hp<50){toast(低血量);for(enemies()){damage(,1)}}else{print(满血)}"
+	_chk(t11_sc.op_text(0) == "if(hp<50){toast(低血量);for(enemies){damage(,1)}}else{print(满血)}"
 		and t11_sc.op_text(1) == "bomb(1)" and t11_sc.op_step(0).is_empty()
 		and t11_wt.op_text(0) == "while(graze<3){graze()}"
 		and t11_wt.from_dict(JSON.parse_string(JSON.stringify(t11_wt.to_dict()))).to_dict() == t11_wt.to_dict(),
@@ -412,9 +412,9 @@ func _ready() -> void:
 	_chk(t12_we.errors().size() == 1 and str(t12_we.errors()[0]).contains("操作节点 1「warning」的参数「字符串」未填")
 		and t12_wew.size() == 1 and str(t12_wew[0]).ends_with("：（未填写内容）"),
 		"FS12c warning 字符串未填=红字点名（与其它必填形参同一口径）；琥珀条写「（未填写内容）」")
-	_chk(FlowSignature.text_of("display", ["(200,200,0)", "分数结算", "os-simsun"]) == "display((200,200,0),分数结算,os-simsun)"
-		and bool(FlowSignature.params_of("display")[2].get("opt", false)) and not bool(FlowSignature.params_of("display")[0].get("opt", false)),
-		"FS12d display(位置，字符串，字体)：三形参（字体可留空，位置必填）")
+	_chk(FlowSignature.text_of("display", ["(200,200,0)", "分数结算", "os-simsun", "life>=2"]) == "display((200,200,0),分数结算,os-simsun,life>=2)"
+		and bool(FlowSignature.params_of("display")[2].get("opt", false)) and bool(FlowSignature.params_of("display")[3].get("opt", false)) and not bool(FlowSignature.params_of("display")[0].get("opt", false)),
+		"FS12d display(位置，字符串，字体，解除条件)：四形参（字体/解除条件可留空，位置必填·m207）")
 	var t12_p1: Dictionary = LevelState.parse_display_pos("(200,100,3)")
 	var t12_p2: Dictionary = LevelState.parse_display_pos("（320，240，8）")
 	var t12_p3: Dictionary = LevelState.parse_display_pos("100,50")
@@ -446,12 +446,20 @@ func _ready() -> void:
 	_chk(ContentFS.load_font("") == null and ContentFS.load_font("__no_such_font_zz__") == null,
 		"FS12h 字体装载：留空/找不到=null（调用方回退默认字体并提示）")
 	var t12_caster := RefCounted.new()
-	var t12_r1: Array = EntityOps.resolve_for_script("self()", t12_caster, null)
-	var t12_r2: Array = EntityOps.resolve_for_script("enemies()", t12_caster, null)
-	var t12_r3: Array = EntityOps.resolve_for_script("player()", null, null)
-	_chk(t12_r1.size() == 1 and is_same(t12_r1[0], t12_caster) and t12_r2.is_empty() and t12_r3.is_empty()
-		and str(EntityOps.SIDE_WORDS) == str(["enemies", "enemy", "iterate", "getenemy", "getallenemy", "geniterate", "randomp"]),
-		"FS12i for 的遍历对象：self()=挂载者本身；敌方系/其余选择器经自机参照解析（无战场=空，不崩）")
+	var t12_r1: Array = EntityOps.resolve_for_script("self", t12_caster, null)
+	var t12_r1b: Array = EntityOps.resolve_for_script("self()", t12_caster, null) ## 旧 () 写法兼容
+	var t12_r2: Array = EntityOps.resolve_for_script("enemies", t12_caster, null)
+	var t12_r3: Array = EntityOps.resolve_for_script("player", null, null)
+	_chk(t12_r1.size() == 1 and is_same(t12_r1[0], t12_caster) and t12_r1b.size() == 1
+		and t12_r2.is_empty() and t12_r3.is_empty(),
+		"FS12i for 的遍历对象（m207 裁定4）：self/enemies/player=裸名命题变量（旧 () 写法兼容）；enemies=触发者的敌对一方（无战场=空，不崩）")
+	var t12_dp: Array = FlowSignature.params_of("display")
+	var t12_sl: Array = FlowSignature.params_of("setloot")
+	var t12_dl: Array = FlowSignature.params_of("droploot")
+	_chk(t12_dp.size() == 4 and str((t12_dp[3] as Dictionary).get("name", "")) == "解除条件"
+		and t12_sl.size() == 4 and t12_dl.size() == 4
+		and FlowSignature.OP_DOC.has("setloot") and FlowSignature.OP_DOC.has("droploot"),
+		"FS12j display 第四参数=解除条件（新二 L1153·m207，留空=常驻）；setloot/droploot 已登记（角色流程物品相关·作者 20261224）")
 	## ========== FS13【m206】节点图：语块由连线定／插入与断开／手动摆位／圆环落点／while ==========
 	var t11_nodes: Array = []
 	var t11_trig := FlowGraph.make_node("trig", Vector2(0, 0), "trig")
@@ -465,7 +473,7 @@ func _ready() -> void:
 	(t11_f1["params"][1] as Dictionary)["value"] = "低血量"
 	t11_nodes.append(t11_f1)
 	var t11_b2 := FlowGraph.make_block(Vector2(380, 130), "b2", "for")
-	(t11_b2["params"][1] as Dictionary)["value"] = "enemies()"
+	(t11_b2["params"][1] as Dictionary)["value"] = "enemies"
 	t11_nodes.append(t11_b2)
 	var t11_f3 := FlowGraph.make_node("func", Vector2(700, 300), "f3")
 	FlowGraph.set_op(t11_f3, "damage")

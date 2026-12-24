@@ -150,7 +150,7 @@ func _ready() -> void:
 	var sc4 := FlowScript.make("f4_demo", "l_threshold", {"条件": "chaptertime>=60"}, [
 		FlowScript.make_block("if", ["hp<50"], [
 			{"op": "toast", "args": ["低血量"]},
-			FlowScript.make_block("for", ["enemies()"], [{"op": "print", "args": ["逐个"]}]),
+			FlowScript.make_block("for", ["enemies"], [{"op": "print", "args": ["逐个"]}]),
 			{"op": "warning", "args": ["这里以后要改成按残机数分支"]}],
 			[{"op": "print", "args": ["满血"]}]),
 		FlowScript.make_block("while", ["life<3"], [{"op": "extend", "args": ["1"]}]),

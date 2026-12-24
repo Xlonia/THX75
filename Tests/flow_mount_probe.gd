@@ -241,9 +241,9 @@ func _run_all() -> void:
 		{"op": "setresource", "args": ["", "pp", "1"]}, {"op": "setresource", "args": ["", "spell", "7"]}])])
 	_mk_ops("fm_blk_wcap", "statictick", {}, [FlowScript.make_block("while", ["1==1"], [{"op": "setresource", "args": ["", "spell", "8"]}])])
 	_mk_ops("fm_blk_warn", "statictick", {}, [{"op": "warning", "args": ["这里以后要改"]}, {"op": "setresource", "args": ["", "pp", "3"]}])
-	_mk_ops("fm_e_sel", "statictick", {}, [FlowScript.make_block("for", ["enemies()"], [{"op": "setresource", "args": ["", "pp", "7"]}])])
-	_mk_ops("fm_e_self", "statictick", {}, [FlowScript.make_block("for", ["self()"], [{"op": "setresource", "args": ["", "pp", "9"]}])])
-	_mk_ops("fm_e_pl", "statictick", {}, [FlowScript.make_block("for", ["player()"], [{"op": "setresource", "args": ["", "pp", "5"]}])])
+	_mk_ops("fm_e_sel", "statictick", {}, [FlowScript.make_block("for", ["enemies"], [{"op": "setresource", "args": ["", "pp", "7"]}])])
+	_mk_ops("fm_e_self", "statictick", {}, [FlowScript.make_block("for", ["self"], [{"op": "setresource", "args": ["", "pp", "9"]}])])
+	_mk_ops("fm_e_pl", "statictick", {}, [FlowScript.make_block("for", ["player"], [{"op": "setresource", "args": ["", "pp", "5"]}])])
 	arena._ms_chara.clear()
 	arena._ms_index_all({cname: ["fm_blk_while"]}, arena._ms_chara, "chara")
 	ent.pp = 0
@@ -280,11 +280,20 @@ func _run_all() -> void:
 				(e1 as BattleEntity).pp = 0
 		arena.time_frames = 80
 		arena._char_triggers_tick()
-		var h_all7 := true
+		var h_player7 := int(ent.pp) == 7
 		for f0 in foes:
-			if int((f0 as BattleEntity).pp) != 7:
-				h_all7 = false
-		_ck(h_all7 and int(ent.pp) == 0, "H4 敌方角色挂 for(enemies())：敌方=按阵营的绝对概念（%d 个敌方角色各执行一次 pp=7，自机 pp 不动=%s）" % [foes.size(), str(ent.pp)])
+			if int((f0 as BattleEntity).pp) != 0:
+				h_player7 = false
+		_ck(h_player7, "H4 敌方角色挂 for(enemies)（m207 裁定4）：enemies=触发者的敌对一方→遍历自机一方（自机 pp=7，%d 个敌方角色全不动）" % foes.size())
+		_mk_ops("fm_e_sel2", "statictick", {}, [FlowScript.make_block("for", ["enemies()"], [{"op": "setresource", "args": ["", "pp", "7"]}])]) ## 旧 () 写法兼容
+		arena._ms_chara.clear()
+		arena._ms_index_all({ename: ["fm_e_sel2"]}, arena._ms_chara, "chara")
+		for e8b in arena.entities:
+			if e8b != null and is_instance_valid(e8b) and e8b is BattleEntity:
+				(e8b as BattleEntity).pp = 0
+		arena.time_frames = 160
+		arena._char_triggers_tick()
+		_ck(int(ent.pp) == 7, "H4b 旧 () 写法兼容：for(enemies()) 与裸名同效（自机 pp=7）")
 		arena._ms_chara.clear()
 		arena._ms_index_all({ename: ["fm_e_self"]}, arena._ms_chara, "chara")
 		for e2 in arena.entities:
@@ -296,7 +305,7 @@ func _run_all() -> void:
 		for f1 in foes:
 			if (int((f1 as BattleEntity).pp) == 9) != ((f1 as BattleEntity).chara_name() == ename):
 				h_self_ok = false
-		_ck(h_self_ok, "H5 for(self())=只对挂载者本身执行（挂载角色 pp=9，其余全 0）")
+		_ck(h_self_ok, "H5 for(self)=只对挂载者本身执行（挂载角色 pp=9，其余全 0）")
 		arena._ms_chara.clear()
 		arena._ms_index_all({ename: ["fm_e_pl"]}, arena._ms_chara, "chara")
 		for e3 in arena.entities:
@@ -308,7 +317,7 @@ func _run_all() -> void:
 		for f2 in foes:
 			if int((f2 as BattleEntity).pp) != 0:
 				h_pl_ok = false
-		_ck(h_pl_ok, "H6 敌方角色挂 for(player())=只对自机执行（自机 pp=5，敌方全 0）")
+		_ck(h_pl_ok, "H6 敌方角色挂 for(player)=只对自机执行（自机 pp=5，敌方全 0）")
 		## H7 其余相对选择器（closest() 等）以挂载者为参照——不以自机为参照
 		if foes.size() >= 2:
 			var e1: BattleEntity = foes[0]
@@ -326,6 +335,17 @@ func _run_all() -> void:
 			arena.time_frames = 110
 			arena._char_triggers_tick()
 			_ck(int(e2.pp) == 5 and int(ent.pp) == 0, "H7 for(closest()) 以挂载者为参照：离挂载者最近的是另一个敌方（pp=5），不是离自机最近的（实得 e2.pp=%s 自机 pp=%s）" % [str(e2.pp), str(ent.pp)])
+	if foes.size() >= 1:
+		_mk_ops("fm_e_blank", "statictick", {}, [FlowScript.make_block("for", [""], [{"op": "setresource", "args": ["", "pp", "7"]}])])
+		var en8: BattleEntity = foes[0]
+		arena._ms_chara.clear()
+		arena._ms_index_all({en8.chara_name(): ["fm_e_blank"]}, arena._ms_chara, "chara")
+		for e8 in arena.entities:
+			if e8 != null and is_instance_valid(e8) and e8 is BattleEntity:
+				(e8 as BattleEntity).pp = 0
+		arena.time_frames = 200
+		arena._char_triggers_tick()
+		_ck(int(ent.pp) == 7, "H8 for 括号留空=enemies（触发者的敌对一方）：自机 pp=7（实得 %s）" % str(ent.pp))
 	arena._ms_chara.clear()
 	ent.pp = 0
 	## ---------- G 章节挂载路径（script_runner）+ 关卡操作 ----------
@@ -417,6 +437,24 @@ func _run_all() -> void:
 	_ck(LevelState.score == 256 and arena._ms_warned.has("while_cap:script:fm_lv_wcap:starter"), "I10 while 条件恒成立=跑满 256 次强制停止+响亮提示一次——实得 score=%d" % LevelState.score)
 	arena._chapter_script_run(FlowScriptStore.load_script("fm_lv_warn"), "starter", "script:fm_lv_warn:starter", {})
 	_ck(arena._ms_warned.has("warn_node:script:fm_lv_warn:starter:章节备忘") and LevelState.lives == 5 and LevelState.score == 256, "I11 warning 节点：执行时不做任何事（只留一次控制台记录）")
+## I12【m207】display 第四参数解除条件（新二 L1153）：命题成立=字幕清除；不成立/留空=在位
+	arena._level_display("(200,100,0)", "待解除", "", "1==1")
+	_ck(arena._level_labels.has("200.0,100.0,0"), "I12a 带解除条件的 display：字幕先在位")
+	arena._level_labels_tick()
+	_ck(not arena._level_labels.has("200.0,100.0,0"), "I12b 解除条件成立=字幕被清除（每帧检查）")
+	arena._level_display("(200,100,0)", "条件未满", "", "1==2")
+	arena._level_labels_tick()
+	_ck(arena._level_labels.has("200.0,100.0,0"), "I12c 解除条件未成立=字幕仍在")
+	arena._level_display("(200,100,0)", "常驻文字", "", "")
+	arena._level_labels_tick()
+	_ck(arena._level_labels.has("200.0,100.0,0"), "I12d 解除条件留空=常驻（检查不清除）")
+	arena._level_display("(200,100,0)", "")
+	_ck(not arena._level_labels.has("200.0,100.0,0"), "I12e 清场：留空字符串=清除照常")
+## I12f【m207】文本路径 display 四形参：解除条件落 meta
+	arena._chapter_op("display((200，100，0),脚本文字,os-simsun,1==1)", "", "script:t:starter") ## 位置内=全角逗号（策划案书写；半角逗号是形参分隔符）
+	var l12f: Label = arena._level_labels.get("200.0,100.0,0")
+	_ck(l12f != null and str(l12f.get_meta("cond", "")) == "1==1", "I12f 文本路径 display 四形参：解除条件落 meta（cond=%s）" % (str(l12f.get_meta("cond", "")) if l12f != null else "?"))
+	arena._level_display("(200,100,0)", "")
 	LevelState.start_lives = 0
 	LevelState.reset()
 	## 文本路径（宿主直接收到的关卡操作文本——旧文本接口/其它调用方）

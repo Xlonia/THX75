@@ -196,9 +196,9 @@ func _az_flow_f2(fails: int) -> int:
 			fails += 1
 			print("EC_FAIL: AZ2c 窗口内切到关卡：应 15+4 个且工具条范围同步（实测 %d scope=%s）" % [pk._items.size(), ed3._ng_scope])
 		pk._set_scope("chara")
-		if pk._items.size() != 28:
+		if pk._items.size() != 30: ## m207：角色实体操作+setloot/droploot=26+4
 			fails += 1
-			print("EC_FAIL: AZ2d 角色范围应 24+4 个（实测 %d）" % pk._items.size())
+			print("EC_FAIL: AZ2d 角色范围应 26+4 个（m207+setloot/droploot）（实测 %d）" % pk._items.size())
 		pk._filter.text = "danmaku"
 		pk._rebuild()
 		if pk._items.size() != 2 or str(pk._items[0]["name"]) != "danmaku": ## danmaku+setdanmaku
@@ -235,11 +235,12 @@ func _az_flow_f2(fails: int) -> int:
 			if pkf == null or pkf._items.size() != 16 or str(pkf._items[0]["name"]) != "l_starter":
 				fails += 1
 				print("EC_FAIL: AZ2i 触发器菜单场地范围应=3+13（实测 %s）" % str(pkf._items.size() if pkf != null else -1))
-	## AZ3 「+操作」经菜单窗口添加=自动接链尾；「+触发器」=改已有触发器预设
+	## AZ3 「+操作」经菜单窗口添加=接在所选节点之后（【m207·裁定3】先选中链尾；无选=单独成节点=BA11）；「+触发器」=改已有触发器预设
 	ed3._ng_demo()
 	await _aw_frames(1)
 	var n0: int = ed3._ng.nodes.size()
 	var tail: Dictionary = ed3._ng_chain_tail()
+	ed3._ng.sel_id = str(tail.get("id", ""))
 	var picked3 := [""]
 	ed3._ng_open_picker("func", "chara", func(item: String): picked3[0] = item)
 	await _aw_frames(2)
@@ -263,7 +264,7 @@ func _az_flow_f2(fails: int) -> int:
 		if picked3[0] != "clean" or ed3._ng.nodes.size() != n0 + 1 or newn.is_empty() \
 				or str(((newn.get("params", []) as Array)[0] as Dictionary).get("from", "")) != str(tail["id"]):
 			fails += 1
-			print("EC_FAIL: AZ3b +操作应添加 clean 并接在链尾（picked=%s n=%d→%d）" % [picked3[0], n0, ed3._ng.nodes.size()])
+			print("EC_FAIL: AZ3b +操作应添加 clean 并接在所选链尾之后（picked=%s n=%d→%d）" % [picked3[0], n0, ed3._ng.nodes.size()])
 	var trig_id := ""
 	for nn1 in ed3._ng.nodes:
 		if str((nn1 as Dictionary).get("type", "")) == "trig":
@@ -516,8 +517,9 @@ func _ba_flow_f3(fails: int) -> int:
 		var tg: Dictionary = ng._drop_target
 		ng._gui_input(mb_ev.call(false, p))
 		return tg
-	## BA1「+语句」=新建语句节点（如果）并接在链尾（示例链尾=toast）；空语块=琥珀框
+	## BA1「+语句」=新建语句节点（如果）并接在所选链尾之后（【m207·裁定3】有选=接在后面）；空语块=琥珀框
 	var tail0: Dictionary = ed._ng_chain_tail()
+	ed._ng.sel_id = str(tail0.get("id", ""))
 	ed._ng_add("blk")
 	await _aw_frames(1)
 	var blk: Dictionary = {}
@@ -569,13 +571,22 @@ func _ba_flow_f3(fails: int) -> int:
 	if ids.call(body) != PackedStringArray(["toast", "print", "cancel", "warning"]):
 		fails += 1
 		print("EC_FAIL: BA3 选中语块成员后 +操作 应接在该成员之后（body=%s）" % str(ids.call(body)))
+	## 【m207·裁定2/3】未选中时 +操作=单独成节点（不自动接链尾、不接线）
 	ng.sel_id = ""
+	var n_cnt3b: int = ng.nodes.size()
 	ed._ng_add_func_op("bomb")
 	await _aw_frames(1)
-	var tail1: Dictionary = ed._ng_chain_tail()
-	if str(tail1.get("func_op", "")) != "bomb" or str(frm.call(tail1)) != blk_id or str(ed._ng_chain_tail().get("id", "")) != str(tail1.get("id", "")):
+	var n3b: Dictionary = ng.nodes[ng.nodes.size() - 1] if ng.nodes.size() == n_cnt3b + 1 else {}
+	var frm3b: String = str((((n3b.get("params", [{}]) as Array)[0] as Dictionary).get("from", "")) if not n3b.is_empty() else "?")
+	if n3b.is_empty() or str(n3b.get("func_op", "")) != "bomb" or frm3b != "":
 		fails += 1
-		print("EC_FAIL: BA3b 未选中时 +操作 应接在链尾（语句节点之后）：tail=%s from=%s" % [str(tail1.get("func_op", "")), str(frm.call(tail1))])
+		print("EC_FAIL: BA3b 未选中时 +操作=单独成节点不接线：op=%s from=%s" % [str(n3b.get("func_op", "")), frm3b])
+	## 把 bomb 接回语句节点之后（恢复链拓扑供 BA4+ 用例沿用——有选接入=裁定3 行为）
+	var tail1: Dictionary = {}
+	if not n3b.is_empty():
+		ng.sel_id = blk_id
+		ed._ng_link_apply(str(n3b.get("id", "")), {"after": {"node": blk, "port": ""}, "pos": Vector2.ZERO})
+		tail1 = ed._ng_chain_tail()
 	## BA4 换种类（右坞检查器按钮）：如果→循环→当…时→如果；括号位与标题随种类；if→其它=「否则」首成员接续清空、留在原处
 	var ny: String = ng.add_node("func", Vector2(2000, 900))
 	ng.set_node_op(ny, "cancel")
@@ -680,7 +691,7 @@ func _ba_flow_f3(fails: int) -> int:
 			if not ((rs[str(port0)] as Dictionary)["frame"] as Rect2).encloses(rr):
 				encloses = false
 	var nz_in_body := not FlowGraph.membership(ng.nodes, nz_n).is_empty()
-	if (nz_n["pos"] as Vector2) != far - Vector2(24.0, 10.0) or not tg_far.is_empty() or not moved_others2.is_empty() \
+	if (nz_n["pos"] as Vector2) != (far - Vector2(24.0, 10.0)).snapped(Vector2(40, 40)) or not tg_far.is_empty() or not moved_others2.is_empty() \
 			or not encloses or not nz_in_body or str(frm.call(nz_n)) != blk_id + "@body":
 		fails += 1
 		print("EC_FAIL: BA6b 拖动成员=只动它自己、仍在语块里、外框包住成员（pos=%s tg=%s moved=%s encloses=%s）" % [str(nz_n["pos"]), str(tg_far.get("kind", "")), str(moved_others2), str(encloses)])
@@ -770,6 +781,23 @@ func _ba_flow_f3(fails: int) -> int:
 			or FlowGraph.successors(ng.nodes, str(tail0["id"]), "").size() != 0:
 		fails += 1
 		print("EC_FAIL: BA9e 删除语句节点=成员留在原处、语句后的下游不被接到语句的上游（bomb_from=%s tail=%s）" % [str(frm.call(tail1)), str(ed._ng_chain_tail().get("func_op", ""))])
+	## BA11【m207·作者裁定2/3】无选取加节点=单独成节点（不自动接链尾）；新建与空白落点=40px 网格取值
+	ng.sel_id = ""
+	var n_cnt0: int = ng.nodes.size()
+	ed._ng_add_func_op("toast")
+	var n11: Dictionary = {}
+	if ng.nodes.size() == n_cnt0 + 1:
+		n11 = ng.nodes[ng.nodes.size() - 1]
+	var p11: Vector2 = n11.get("pos", Vector2.ZERO)
+	var frm11: String = str((((n11.get("params", [{}]) as Array)[0] as Dictionary).get("from", "")) if not n11.is_empty() else "?")
+	if n11.is_empty() or frm11 != "" or absf(p11.x - roundf(p11.x / 40.0) * 40.0) > 0.01 or absf(p11.y - roundf(p11.y / 40.0) * 40.0) > 0.01:
+		fails += 1
+		print("EC_FAIL: BA11 无选取加节点=单独成节点且落点 40px 网格（from=%s pos=%s）" % [frm11, str(p11)])
+	drag_to.call(n11, Vector2(3017.0, 1843.0)) ## 拖到空白（非 40 倍数坐标）=只移动+吸附 40px
+	var p11b: Vector2 = n11.get("pos", Vector2.ZERO)
+	if absf(p11b.x - roundf(p11b.x / 40.0) * 40.0) > 0.01 or absf(p11b.y - roundf(p11b.y / 40.0) * 40.0) > 0.01:
+		fails += 1
+		print("EC_FAIL: BA11b 拖到空白=坐标吸附 40px 网格（pos=%s）" % str(p11b))
 	## BA10 含语句节点（while）+warning 的脚本存读往返（沙箱）
 	var sc2 := FlowScript.make("ba_rt", "l_starter", {}, [
 		FlowScript.make_block("if", ["hp<50"], [{"op": "toast", "args": ["低"]}]),
@@ -1637,8 +1665,22 @@ func _ready() -> void:
 	bb_ok = bb_ok and str(cp_bb._last_toast) == "" and LevelState.score == bb_base and LevelState.lives == 5
 	cp_bb._on_flow_script(FlowScript.make("bb_d", "l_starter", {}, [{"op": "display", "args": ["(40,40,8)", "预览文字", ""]}]), "starter", "script:bb_d:starter", {})
 	bb_ok = bb_ok and str(cp_bb._last_toast).begins_with("display[(40,40,8)]：预览文字")
-	cp_bb._on_flow_script(FlowScript.make("bb_f", "l_starter", {}, [FlowScript.make_block("for", ["enemies()"], [{"op": "bonus", "args": ["1"]}])]), "starter", "script:bb_f:starter", {})
-	bb_ok = bb_ok and LevelState.score == bb_base + 1 and cp_bb._unimpl_seen.has("script:bb_f:starter|for|enemies()")
+	cp_bb._on_flow_script(FlowScript.make("bb_f", "l_starter", {}, [FlowScript.make_block("for", ["enemies"], [{"op": "bonus", "args": ["1"]}])]), "starter", "script:bb_f:starter", {})
+	bb_ok = bb_ok and LevelState.score == bb_base + 1 and cp_bb._unimpl_seen.has("script:bb_f:starter|for|enemies")
+	## 【m207】display 解除条件（新二 L1153）：预览登记→每帧现取→成立=清除并字幕一次；留空=常驻
+	cp_bb._on_flow_script(FlowScript.make("bb_dd", "l_starter", {}, [{"op": "display", "args": ["(60,60,0)", "待解除", "", "life>1"]}]), "starter", "script:bb_dd:starter", {})
+	if not cp_bb._pv_displays.has("(60,60,0)"):
+		fails += 1
+		print("EC_FAIL: BBm1 display 解除条件未登记（%s）" % str(cp_bb._pv_displays.keys()))
+	cp_bb._pv_displays_tick()
+	if cp_bb._pv_displays.has("(60,60,0)") or not str(cp_bb._last_toast).contains("已解除"): ## bb_d 的常驻 (40,40,8) 会留在字典——只判本条
+		fails += 1
+		print("EC_FAIL: BBm2 解除未生效（reg=%s toast=%s vals life=%s）" % [str(cp_bb._pv_displays.keys()), str(cp_bb._last_toast), str(cp_bb._pv_live_vals({}, -1).get("life", "<缺>"))])
+	cp_bb._on_flow_script(FlowScript.make("bb_dp2", "l_starter", {}, [{"op": "display", "args": ["(70,70,0)", "常驻文字"]}]), "starter", "script:bb_dp2:starter", {})
+	cp_bb._pv_displays_tick()
+	if not cp_bb._pv_displays.has("(70,70,0)"):
+		fails += 1
+		print("EC_FAIL: BBm3 常驻 display 被清（%s）" % str(cp_bb._pv_displays.keys()))
 	cp_bb._on_flow_script(FlowScript.make("bb_r", "l_starter", {}, [
 		FlowScript.make_block("for", ["3"], [FlowScript.make_block("if", ["i>=1"], [{"op": "bonus", "args": ["2"]}])]),
 		FlowScript.make_block("if", ["life>99"], [{"op": "bonus", "args": ["99"]}])]), "starter", "script:bb_r:starter", {})
