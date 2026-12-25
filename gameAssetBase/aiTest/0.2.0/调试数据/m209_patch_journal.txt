@@ -1,0 +1,15 @@
+== m209 patch1 ==
+addons/thx_gamekit/editor/ui_v2/node_graph.gd -> sha 5ddf64e39bedb84f
+addons/thx_gamekit/core/flow/flow_signature.gd -> sha bb8d38c481f575b5
+addons/thx_gamekit/core/flow/chapter_flow.gd -> sha 400b6d6113c44992
+addons/thx_gamekit/core/danmaku/danmaku_event_data.gd -> sha fefa5247c218f542
+addons/thx_gamekit/core/danmaku/danmaku_expr.gd -> sha 8a7b5f60109dd04d
+== m209 patch2 ==
+addons/thx_gamekit/core/flow/flow_graph.gd -> sha b419ea2231f85dde
+addons/keshinozo/versus/battle_entity.gd -> sha 9243348cc1577692
+addons/thx_gamekit/core/danmaku/bullet_runtime.gd -> sha 091f7b3e3cc4cf1a
+addons/keshinozo/versus/battle_arena.gd -> sha 7b2cb8fe473c041d
+addons/thx_gamekit/editor/danmaku_editor.gd -> sha fb1d541cd9520b96
+patch3b battle_arena.gd inner 截取 -3→-2 sha 897ee7381334
+patch4 flow_script_store.gd choices 落盘/恢复 sha 2c70b0c251c1
+patch4-fix flow_script_store.gd choices-if 移回 for 作用域（越界 p=parse 错·kit.gd 编译失败·15:20 僵尸与 M08 污染真因）sha 1ece56939d91

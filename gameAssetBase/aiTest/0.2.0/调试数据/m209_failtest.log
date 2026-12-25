@@ -1,0 +1,11 @@
+M01_qury_notoken 被抓 还原哈希一致
+M02_jcchtu_str 被抓 还原哈希一致
+M03_tc_mul 被抓 还原哈希一致
+M04_inner_off3 被抓 还原哈希一致
+M05_uid_reissue 被抓 还原哈希一致
+M06_choices_raw 被抓 还原哈希一致
+M07_no_outside_close 被抓 还原哈希一致
+M08_unlink_always 未被抓 还原哈希一致
+== 重跑（store 补丁作用域修复后·干净树）==
+M07_no_outside_close 被抓 还原哈希一致
+M08_unlink_always 未被抓 还原哈希一致
