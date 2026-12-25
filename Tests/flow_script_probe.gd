@@ -680,8 +680,8 @@ func _ready() -> void:
 	var t14_c: Dictionary = FlowGraph.make_node("cst", Vector2(0, 0), "c1")
 	_chk(str(t14_q.get("out_dtype")) == "num" and str(t14_op.get("out_dtype")) == "num"
 		and FlowGraph.node_rect(t14_q).size.x == FlowGraph.WEDGE_W
-		and str(FlowGraph.query_zh("life")) == "残机数量" and FlowGraph.QUERY_ITEMS.size() >= 19,
-		"FS14a 数据节点三件（q 查询/op 运算/cst 常量）：out_dtype=num、楔形宽、查询目录（含「残机数量」等 19+ 项）")
+		and str(FlowGraph.query_zh("life")).ends_with("残机数量") and FlowGraph.QUERY_ITEMS.size() >= 24,
+		"FS14a 数据节点三件（q 查询/op 运算/cst 常量）：out_dtype=num、楔形宽、查询目录（分类中文名·24+ 项）")
 	(t14_q["params"][0] as Dictionary)["value"] = "life"
 	(t14_op["params"][0] as Dictionary)["value"] = "3"
 	(t14_op["params"][1] as Dictionary)["value"] = "*"
@@ -710,5 +710,65 @@ func _ready() -> void:
 			t14_has_ch = true
 	_chk(t14_has_ch and (FlowGraph.prop_params()[1] as Dictionary).has("choices"),
 		"FS14e choices 元数据：stop 方向轴/命题比较符带下拉目录（列式选取）")
+	## ========== FS15【m209】检索器/取参/列表/取位 ＋ @token 编译 ＋ tc/tc_ 语境 ＋ 解除条件 prop ==========
+	var t15_qury: Dictionary = FlowGraph.make_node("qury", Vector2(0, 0), "qr1")
+	var t15_uby: Dictionary = FlowGraph.make_node("uby", Vector2(0, 0), "ub1")
+	var t15_lget: Dictionary = FlowGraph.make_node("lget", Vector2(0, 0), "lg1")
+	var t15_nth: Dictionary = FlowGraph.make_node("nth", Vector2(0, 0), "nt1")
+	var t15_ch_ok: bool = true
+	for t15_kv in [["qury", t15_qury, "num"], ["uby", t15_uby, "num"], ["lget", t15_lget, "list"], ["nth", t15_nth, "num"]]:
+		if str((t15_kv[1] as Dictionary).get("out_dtype")) != str(t15_kv[2]):
+			t15_ch_ok = false
+	var t15_pair: bool = typeof((t15_qury["params"][1] as Dictionary).get("choices", [])) == TYPE_ARRAY \
+		and typeof(((t15_qury["params"][1] as Dictionary)["choices"] as Array)[0]) == TYPE_ARRAY
+	_chk(t15_ch_ok and t15_pair and FlowGraph.TYPE_TITLE.has("qury"),
+		"FS15a 四新节点（qury/uby/lget/nth）：out_dtype 与目录 choices 双列（键,中文名）")
+	(t15_qury["params"][0] as Dictionary)["value"] = "self"
+	(t15_qury["params"][1] as Dictionary)["value"] = "first"
+	(t15_qury["params"][2] as Dictionary)["value"] = "1"
+	(t15_uby["params"][0] as Dictionary)["value"] = "7"
+	(t15_uby["params"][1] as Dictionary)["value"] = "hp"
+	(t15_lget["params"][0] as Dictionary)["value"] = "chara"
+	(t15_lget["params"][1] as Dictionary)["value"] = "&"
+	(t15_lget["params"][2] as Dictionary)["value"] = "bullet"
+	(t15_nth["params"][0] as Dictionary)["value"] = "chara"
+	(t15_nth["params"][1] as Dictionary)["value"] = "2"
+	var t15_errs: Array = []
+	_chk(FlowGraph.expr_of(t15_qury, {}, t15_errs, 0) == "@qury(self,first,1)"
+		and FlowGraph.expr_of(t15_uby, {}, t15_errs, 0) == "@uby(7,hp)"
+		and FlowGraph.expr_of(t15_lget, {}, t15_errs, 0) == "@lget(chara,&,bullet)"
+		and FlowGraph.expr_of(t15_nth, {}, t15_errs, 0) == "@nth(chara,2)",
+		"FS15b expr_of @token：qury/uby/lget/nth 展开检索记号（运行时宿主解析）")
+	((t15_nth["params"][0] as Dictionary))["from"] = "lg1" ## 列表侧接 lget（嵌套）
+	var t15_by := {"lg1": t15_lget}
+	_chk(FlowGraph.expr_of(t15_nth, t15_by, t15_errs, 0) == "@nth(@lget(chara,&,bullet),2)",
+		"FS15c expr_of 嵌套：nth 列表侧外供线=上游 lget 记号")
+	var t15_disp: Array = FlowSignature.params_of("display")
+	var t15_dc_prop: bool = false
+	for t15_dp in t15_disp:
+		if str((t15_dp as Dictionary).get("name", "")) == "解除条件":
+			t15_dc_prop = FlowSignature.dtype_of(t15_dp) == "prop"
+	var t15_cls: Array = FlowSignature.params_of("totarget")
+	var t15_cc_prop: bool = false
+	for t15_cp in t15_cls:
+		if str((t15_cp as Dictionary).get("name", "")) == "条件":
+			t15_cc_prop = FlowSignature.dtype_of(t15_cp) == "prop"
+	_chk(t15_dc_prop and t15_cc_prop,
+		"FS15d 解除条件/命题形参 dtype=prop（三角口·可由命题节点拉线——白色 W 口实锤修复）")
+	var t15_cf := ChapterFlow.new()
+	var t15_ctx0: Dictionary = t15_cf.chapter_ctx()
+	t15_cf.frames = 12
+	t15_cf.tc_anchor = 6
+	var t15_ctx: Dictionary = t15_cf.chapter_ctx()
+	_chk(int(t15_ctx0.get("tc", -1)) == 0 and absf(float(t15_ctx.get("tc", -1)) - 6.0) < 0.001
+		and absf(float(t15_ctx.get("tc_", -1)) - 1.0) < 0.001 and float(t15_ctx.get("t_field", -1)) == 12.0,
+		"FS15e chapter_ctx：tc=章内帧 6、tc_=事件帧 1（TICK_FRAMES=6）、t_field=决斗帧 12")
+	var t15_keys := {}
+	for t15_it in FlowGraph.QUERY_ITEMS:
+		t15_keys[str((t15_it as Array)[0])] = str((t15_it as Array)[1])
+	_chk(t15_keys.has("tc") and t15_keys.has("tc_") and t15_keys.has("t_field")
+		and t15_keys.has("uid") and t15_keys.has("spell_sender")
+		and str(t15_keys["tc_"]).begins_with("场地·"),
+		"FS15f 查询目录：tc/tc_/t_field/uid/spell_sender 入册（按所属分类前缀）")
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)

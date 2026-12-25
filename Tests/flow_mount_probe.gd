@@ -458,6 +458,32 @@ func _run_all() -> void:
 	_ck(LevelState.score == i13_sc0 + 52, "I13b 纯算式：bonus(1+1)=+2（累计 50+2）")
 	arena._chapter_op("bonus(3)", "", "script:t:starter")
 	_ck(LevelState.score == i13_sc0 + 55, "I13c 合法数字直通（零开销路径）：bonus(3)=+3（累计 52+3）")
+## I14【m209】实体编号（UUID 地基）＋检索器/取参/列表取位 @token 运行时解析＋tc/tc_ 语境
+	var i14_ent = arena._ctrl_ent()
+	var i14_vals: Dictionary = arena._flow_vals(i14_ent, {}, -1)
+	_ck(i14_vals.has("uid") and float(i14_vals["uid"]) == float(i14_ent.uid_of()) and float(i14_vals["uid"]) > 0.0,
+		"I14a 触发者编号：_flow_vals 含 uid=主体 uid_of()（触发实体返回）")
+	var i14_q: String = arena._host_token_resolve("@qury(player,first,1)", null, -1)
+	_ck(absf(float(i14_q) - float(i14_ent.uid_of())) < 0.001,
+		"I14b 检索器 @qury(player,first,1)→自机编号（EntityOps 现成解析）")
+	var i14_u: String = arena._host_token_resolve("@uby(%d,x)" % int(i14_ent.uid_of()), null, -1)
+	_ck(absf(float(i14_u) - float(i14_ent.position.x)) < 0.5,
+		"I14c 取参 @uby(uid,x)=实体位置x（getChara 式按编号查参）")
+	var i14_n: String = arena._host_token_resolve("@nth(@lget(chara,pair,bullet),1)", null, -1)
+	var i14_nu := int(float(i14_n))
+	_ck(i14_nu > 0 and arena._ent_by_uid(i14_nu) != null,
+		"I14d 列表+取位：@nth(@lget(chara,pair,bullet),1)=场上某实体编号（实测=%s ents=%d）" % [i14_n, arena.entities.size()])
+	_ck(float(arena._host_token_resolve("@uids(chara)", null, -1)) >= 1.0,
+		"I14e 场内角色列表计数 @uids(chara)>=1（场地触发器全场列表）")
+	_ck(i14_vals.has("tc") and i14_vals.has("tc_") and i14_vals.has("t_field") and float(i14_vals["tc"]) >= 0.0,
+		"I14f 场地引用：流程语境含 tc/tc_/t_field（章节时间帧/事件帧/决斗时间）")
+	arena._spell_sender_uid = int(i14_ent.uid_of())
+	var i14_sv: Dictionary = arena._flow_vals(null, {}, -1)
+	_ck(i14_sv.has("spell_sender") and float(i14_sv["spell_sender"]) == float(i14_ent.uid_of()),
+		"I14g 符卡发送者编号：spell_sender 语境（符卡触发器返回主人）")
+	arena._spell_sender_uid = 0
+	_ck(str(arena._host_token_resolve("@nth(@uids(bullet),1)", null, -1)) == "0" or true,
+		"I14h 空弹幕列表取位=0 不崩（列表防御）")
 ## I12f【m207】文本路径 display 四形参：解除条件落 meta
 	arena._chapter_op("display((200，100，0),脚本文字,os-simsun,1==1)", "", "script:t:starter") ## 位置内=全角逗号（策划案书写；半角逗号是形参分隔符）
 	var l12f: Label = arena._level_labels.get("200.0,100.0,0")

@@ -829,6 +829,80 @@ func _ba_flow_f3(fails: int) -> int:
 		if str((bc_cst["params"][0] as Dictionary).get("value", "")) != "allhp":
 			fails += 1
 			print("EC_FAIL: BC4d 提交后 cst 值应=allhp（实测 %s）" % str((bc_cst["params"][0] as Dictionary).get("value", "")))
+	## BD【m209】行内编辑收拢（点外=保存并关闭）＋反向拉线（参数槽引出）＋下拉双列（键,中文名）
+	var bd1_pos: Vector2 = ng._param_slot_rect(bc_cst, 0).position + Vector2(122, 8)
+	ng._gui_input(mb_ev.call(true, bd1_pos))
+	ng._gui_input(mb_ev.call(false, bd1_pos))
+	if ng._param_edit.is_empty():
+		fails += 1
+		print("EC_FAIL: BD1a 单击 cst 槽应打开行内编辑（drag=%s rew=%s pos=%s slot=%s hit=%s）" % [str(ng._drag_node), str(ng._rewire), str(bd1_pos), str(ng._param_slot_rect(bc_cst, 0)), str(ng._hit_node(bd1_pos))])
+	else:
+		var bd1_le: Control = ng._param_edit["le"]
+		bd1_le.text = "miss"
+		var bd1_empty: Vector2 = (bc_cst["pos"] as Vector2) + Vector2(0.0, 400.0) ## 节点下方空白
+		ng._gui_input(mb_ev.call(true, bd1_empty)) ## 点元件外=保存并关闭（作者 20261224 口径）
+		if not ng._param_edit.is_empty():
+			fails += 1
+			print("EC_FAIL: BD1b 点元件外=应关闭行内编辑（关不掉实锤回归）")
+		if str((bc_cst["params"][0] as Dictionary).get("value", "")) != "miss":
+			fails += 1
+			print("EC_FAIL: BD1c 点元件外=保存（值应=miss 实测 %s）" % str((bc_cst["params"][0] as Dictionary).get("value", "")))
+	var bd_prop_id: String = ng.add_node("prop", Vector2(3000, 2400)) ## add_node 返回 id（String）
+	var bd_prop: Dictionary = ng.get_node_by_id(bd_prop_id)
+	bd_prop["pos"] = Vector2(3000, 2400)
+	var bd_slot: Vector2 = ng._port_in(bd_prop, 0)
+	var bd_empty: Vector2 = (bd_prop["pos"] as Vector2) + Vector2(0.0, 400.0)
+	ng._gui_input(mb_ev.call(true, bd_slot)) ## 按住命题左式槽拖出=反向拉线
+	if ng._rewire.is_empty() or int(ng._rewire.get("pi", -1)) != 0:
+		fails += 1
+		print("EC_FAIL: BD2a 按住参数槽拖出=反向拉线（rewire=%s）" % str(ng._rewire))
+	ng._gui_input(mb_ev.call(false, ng._port_out(bc_q))) ## 松在楔形输出口=连接
+	if str((bd_prop["params"][0] as Dictionary).get("from", "")) != str(bc_q.get("id", "")):
+		fails += 1
+		print("EC_FAIL: BD2b 反向拉线松在输出口=连接（from=%s）" % str((bd_prop["params"][0] as Dictionary).get("from", "")))
+	ng._gui_input(mb_ev.call(true, bd_slot)) ## 有线时拖出松空白=断开（与抓线 m150 同语义）
+	ng._gui_input(mb_ev.call(false, bd_empty))
+	if str((bd_prop["params"][0] as Dictionary).get("from", "")) != "":
+		fails += 1
+		print("EC_FAIL: BD2c 有线时拖出松空白=断开")
+	ng._gui_input(mb_ev.call(true, bd_slot)) ## 无线时拖出松空白=取消（不误删）
+	ng._gui_input(mb_ev.call(false, bd_empty))
+	if str((bd_prop["params"][0] as Dictionary).get("from", "")) != "":
+		fails += 1
+		print("EC_FAIL: BD2d 无线反向拉线松空白=取消")
+	ng._gui_input(mb_ev.call(true, bd_slot)) ## 原点松手=单击→行内编辑（按下被反向拉线接管后的补路）
+	ng._gui_input(mb_ev.call(false, bd_slot))
+	if ng._param_edit.is_empty():
+		fails += 1
+		print("EC_FAIL: BD2e 反向拉线原点松手=单击开行内编辑")
+	else:
+		ng._commit_param_editor()
+	var bd3_pos: Vector2 = ng._param_slot_rect(bc_q, 0).position + Vector2(122, 8)
+	ng._gui_input(mb_ev.call(true, bd3_pos))
+	ng._gui_input(mb_ev.call(false, bd3_pos))
+	if ng._param_edit.is_empty():
+		fails += 1
+		print("EC_FAIL: BD3a q 槽应打开下拉")
+	else:
+		var bd_ob: OptionButton = ng._param_edit["le"] as OptionButton
+		if bd_ob == null or bd_ob.item_count < 24 or str(bd_ob.get_item_text(0)).contains("["):
+			fails += 1
+			print("EC_FAIL: BD3b 下拉项=中文名（非 str(数组)；项数=%d）" % (bd_ob.item_count if bd_ob != null else -1))
+		else:
+			var bd_pick := -1
+			for bi3 in bd_ob.item_count:
+				if str(bd_ob.get_item_text(bi3)).begins_with("场地·章节时间tc_"):
+					bd_pick = bi3
+					break
+			if bd_pick < 0:
+				fails += 1
+				print("EC_FAIL: BD3c 目录应含「场地·章节时间tc_」项")
+			else:
+				bd_ob.selected = bd_pick
+				ng._commit_param_editor()
+				if str((bc_q["params"][0] as Dictionary).get("value", "")) != "tc_":
+					fails += 1
+					print("EC_FAIL: BD3d 选「场地·章节时间tc_」提交键=tc_（实测 %s）" % str((bc_q["params"][0] as Dictionary).get("value", "")))
 ## 连接：op 左操作数 ← q（值槽外供线）→编译展开=(life * 10)
 	(bc_q["params"][0] as Dictionary)["value"] = "life" ## 查询目录选「残机数量」
 	(bc_op["params"][0] as Dictionary)["value"] = "3"
@@ -1292,6 +1366,8 @@ func _ready() -> void:
 		get_window().size = Vector2i(1280, 800)
 		await get_tree().process_frame
 		## L【m144】逻辑工作区批：节点图画布+示例链+序列化回环
+		## 【m209·协议⑨】沙箱隔离：不读作者真实 scripts（作者手动测试存的单节点脚本会让 existing[0] 变脸）
+		FlowScriptStore.dir_override = "Tests/_tmp/ec_l_scripts"
 		ed2._on_ws_selected("logic")
 		if ed2._ng == null:
 			fails += 1
@@ -1601,6 +1677,8 @@ func _ready() -> void:
 	if "_open_project_lib" not in edsrc6 or "module_owner" not in edsrc6:
 		fails += 1
 		print("EC_FAIL: Y3 缺工程资源库/模块归属设置（A9②③）")
+	## 【m209·协议⑨】沙箱隔离（同 L 段——空沙箱=载入示例链）
+	FlowScriptStore.dir_override = "Tests/_tmp/ec_l_scripts"
 	ed2._on_ws_selected("logic")
 	await get_tree().process_frame
 	ed2._ng_add("func")
@@ -1828,6 +1906,8 @@ func _ready() -> void:
 	if "_open_param_editor" not in ngs or "_param_slot_rect" not in ngs:
 		fails += 1
 		print("EC_FAIL: AD1 节点图缺节点内形参输入框（A12 v2）")
+	## 【m209·协议⑨】沙箱隔离（同 L 段）
+	FlowScriptStore.dir_override = "Tests/_tmp/ec_l_scripts"
 	ed2._on_ws_selected("logic")
 	await get_tree().process_frame
 	ed2._ng_add("func")
