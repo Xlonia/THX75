@@ -517,6 +517,16 @@ func _ba_flow_f3(fails: int) -> int:
 		var tg: Dictionary = ng._drop_target
 		ng._gui_input(mb_ev.call(false, p))
 		return tg
+	## 【m210】抓线点：折线各段中点里第一个离两端端口都超过端口命中半径的（端口区=端口的交互区，
+	## 光标进了接头字形就是接头——抓线取线身）
+	var grab_pt := func(pts: PackedVector2Array) -> Vector2:
+		var a: Vector2 = pts[0]
+		var b: Vector2 = pts[pts.size() - 1]
+		for i in range(0, pts.size() - 1):
+			var m0: Vector2 = (pts[i] + pts[i + 1]) * 0.5
+			if m0.distance_to(a) > ng.PORT_HIT + 2.0 and m0.distance_to(b) > ng.PORT_HIT + 2.0:
+				return m0
+		return Vector2((pts[0].x + pts[1].x) / 2.0, pts[0].y)
 	## BA1「+语句」=新建语句节点（如果）并接在所选链尾之后（【m207·裁定3】有选=接在后面）；空语块=琥珀框
 	var tail0: Dictionary = ed._ng_chain_tail()
 	ed._ng.sel_id = str(tail0.get("id", ""))
@@ -763,7 +773,7 @@ func _ba_flow_f3(fails: int) -> int:
 		print("EC_FAIL: BA9b 切「语块终点」线=末位成员离开语块（body=%s）" % str(ids.call(body)))
 	var w_ny_nf := {"src": ny_n, "port": "", "dst": nf_n, "pi": 0, "region": ""}
 	var pts3: PackedVector2Array = ng._link_geo(w_ny_nf)
-	var p_grab := Vector2((pts3[0].x + pts3[1].x) / 2.0, pts3[0].y)
+	var p_grab: Vector2 = grab_pt.call(pts3)
 	ng._gui_input(mb_ev.call(true, p_grab))
 	var rew: Dictionary = ng._rewire
 	ng._gui_input(mb_ev.call(false, Vector2(4000, 4000)))
@@ -802,35 +812,90 @@ func _ba_flow_f3(fails: int) -> int:
 		fails += 1
 		print("EC_FAIL: BC1 +查询/+运算/+常量 三按钮=数据节点落图（q=%s op=%s）" % [str(bc_q.get("type", "")), str(bc_op.get("type", ""))])
 	## BC4【m208】单击 value 槽=行内编辑（去双击）——先把 op/cst 挪开（叠放时点击命中的是顶层节点）
+	## 【m210·作者 20261226】q/cst=单行节点（参数选取在行右侧不换行）；长目录槽单击=向导窗口
 	drag_to.call(bc_op, Vector2(3000, 2000))
 	drag_to.call(bc_cst, Vector2(3000, 2200))
-	var bc4_pos: Vector2 = ng._param_slot_rect(bc_q, 0).position + Vector2(122, 8) ## 槽行右端（值框区）
+	var mid := func(n: Dictionary, pi: int) -> Vector2: return ng._param_slot_rect(n, pi).get_center() ## 槽控件位中心（单行/多行通用）
+	if not is_equal_approx(FlowGraph.node_rect(bc_q).size.y, FlowGraph.LINE_H) \
+			or not is_equal_approx(FlowGraph.node_rect(bc_cst).size.y, FlowGraph.LINE_H) \
+			or FlowGraph.node_rect(bc_op).size.y <= FlowGraph.LINE_H:
+		fails += 1
+		print("EC_FAIL: BE1 单行节点：q/cst 高应=LINE_H（op 多行不变）——实测 q=%s cst=%s op=%s" % [
+			str(FlowGraph.node_rect(bc_q).size), str(FlowGraph.node_rect(bc_cst).size), str(FlowGraph.node_rect(bc_op).size)])
+	var bc4_pos: Vector2 = mid.call(bc_q, 0)
 	ng._gui_input(mb_ev.call(true, bc4_pos))
 	ng._gui_input(mb_ev.call(false, bc4_pos))
-	if ng._param_edit.is_empty():
+	await _aw_frames(2) ## 向导窗口=延迟挂树（_dialog_reparent）
+	if not ng._param_edit.is_empty():
 		fails += 1
-		print("EC_FAIL: BC4a 单击 value 槽应打开行内编辑（点=%s 槽=%s）" % [str(bc4_pos), str(ng._param_slot_rect(bc_q, 0))])
+		print("EC_FAIL: BC4a 长目录槽单击=走向导（不应再开行内下拉）")
+	var lwz: Dictionary = ng._last_wizard
+	if str(lwz.get("kind", "")) != "query" or str(lwz.get("id", "")) != str(bc_q.get("id", "")) or int(lwz.get("pi", -1)) != 0:
+		fails += 1
+		print("EC_FAIL: BC4b q 槽单击应发出向导请求（实测 %s）" % str(lwz))
+	var wz: PopupPanel = null
+	for c0 in ed.get_children():
+		if c0 is PopupPanel and (c0 as Node).get_script() != null \
+				and str(((c0 as Node).get_script() as Script).resource_path).ends_with("flow_param_wizard.gd"):
+			wz = c0
+	if wz == null:
+		fails += 1
+		print("EC_FAIL: BC4c 向导窗口未挂到编辑器")
 	else:
-		var bc4_ctl: Control = ng._param_edit["le"]
-		if str(bc4_ctl.get_class()) != "OptionButton":
+		var witems: Array = wz.get("_items")
+		var wgrp: OptionButton = wz.get("_group")
+		if witems.size() < 24 or wgrp == null or wgrp.item_count < 6:
 			fails += 1
-			print("EC_FAIL: BC4b choices 槽行内编辑应=下拉选框（实测 %s）" % bc4_ctl.get_class())
-	## LineEdit 路径用 cst（无 choices）——先把 cst 挪回附近再单击
-	var bc4c_pos: Vector2 = ng._param_slot_rect(bc_cst, 0).position + Vector2(122, 8)
+			print("EC_FAIL: BC4d 向导目录/分类（项=%d 类=%d）" % [witems.size(), (wgrp.item_count if wgrp != null else -1)])
+		## 搜索词过滤=键/中文名/说明任一命中
+		(wz.get("_filter") as LineEdit).text = "tc_"
+		wz.call("_rebuild")
+		var witems2: Array = wz.get("_items")
+		if witems2.size() != 1 or str((witems2[0] as Dictionary).get("key", "")) != "tc_":
+			fails += 1
+			print("EC_FAIL: BC4e 向导搜索 tc_ 应只剩 1 项且键=tc_（实测 %d 项）" % witems2.size())
+		## 分类下拉=只列该分类
+		(wz.get("_filter") as LineEdit).text = ""
+		var gi := -1
+		for g0 in wgrp.item_count:
+			if str(wgrp.get_item_metadata(g0)) == "循环":
+				gi = g0
+		if gi < 0:
+			fails += 1
+			print("EC_FAIL: BC4f 向导分类应含「循环」")
+		else:
+			wgrp.select(gi)
+			wz.call("_rebuild")
+			var witems3: Array = wz.get("_items")
+			if witems3.size() != 1 or str((witems3[0] as Dictionary).get("key", "")) != "i":
+				fails += 1
+				print("EC_FAIL: BC4g 分类「循环」应只剩循环变量i（实测 %d 项）" % witems3.size())
+		## 确定=选定→picked→编辑器写回槽
+		wgrp.select(0)
+		(wz.get("_filter") as LineEdit).text = "tc_"
+		wz.call("_rebuild")
+		wz.call("_confirm")
+		if str((bc_q["params"][0] as Dictionary).get("value", "")) != "tc_":
+			fails += 1
+			print("EC_FAIL: BC4h 向导选定「场地·章节时间tc_」→ 槽值应=tc_（实测 %s）" % str((bc_q["params"][0] as Dictionary).get("value", "")))
+		wz.queue_free()
+		await _aw_frames(1)
+	## LineEdit 路径用 cst（无 choices/向导）——单击单行节点右侧控件位
+	var bc4c_pos: Vector2 = mid.call(bc_cst, 0)
 	ng._gui_input(mb_ev.call(true, bc4c_pos))
 	ng._gui_input(mb_ev.call(false, bc4c_pos))
-	var bc4_le: Control = ng._param_edit["le"]
-	if str(bc4_le.get_class()) != "LineEdit":
+	var bc4_le: Control = ng._param_edit.get("le", null)
+	if bc4_le == null or str(bc4_le.get_class()) != "LineEdit":
 		fails += 1
-		print("EC_FAIL: BC4c cst 行内编辑应=LineEdit（实测 %s）" % bc4_le.get_class())
+		print("EC_FAIL: BC4c cst 行内编辑应=LineEdit（实测 %s）" % (str(bc4_le.get_class()) if bc4_le != null else "无"))
 	else:
 		bc4_le.text = "allhp"
 		ng._commit_param_editor()
 		if str((bc_cst["params"][0] as Dictionary).get("value", "")) != "allhp":
 			fails += 1
 			print("EC_FAIL: BC4d 提交后 cst 值应=allhp（实测 %s）" % str((bc_cst["params"][0] as Dictionary).get("value", "")))
-	## BD【m209】行内编辑收拢（点外=保存并关闭）＋反向拉线（参数槽引出）＋下拉双列（键,中文名）
-	var bd1_pos: Vector2 = ng._param_slot_rect(bc_cst, 0).position + Vector2(122, 8)
+	## BD【m209】行内编辑收拢（点外=保存并关闭）＋反向拉线（参数槽引出）
+	var bd1_pos: Vector2 = mid.call(bc_cst, 0)
 	ng._gui_input(mb_ev.call(true, bd1_pos))
 	ng._gui_input(mb_ev.call(false, bd1_pos))
 	if ng._param_edit.is_empty():
@@ -877,12 +942,14 @@ func _ba_flow_f3(fails: int) -> int:
 		print("EC_FAIL: BD2e 反向拉线原点松手=单击开行内编辑")
 	else:
 		ng._commit_param_editor()
-	var bd3_pos: Vector2 = ng._param_slot_rect(bc_q, 0).position + Vector2(122, 8)
+	## BD3【m209 双列→m210】无向导宿主（裸节点图）时回落下拉：显示中文名·提交键
+	ng.wizard_requested.disconnect(ed._ng_open_wizard)
+	var bd3_pos: Vector2 = mid.call(bc_q, 0)
 	ng._gui_input(mb_ev.call(true, bd3_pos))
 	ng._gui_input(mb_ev.call(false, bd3_pos))
 	if ng._param_edit.is_empty():
 		fails += 1
-		print("EC_FAIL: BD3a q 槽应打开下拉")
+		print("EC_FAIL: BD3a q 槽（无向导宿主）应打开下拉")
 	else:
 		var bd_ob: OptionButton = ng._param_edit["le"] as OptionButton
 		if bd_ob == null or bd_ob.item_count < 24 or str(bd_ob.get_item_text(0)).contains("["):
@@ -903,6 +970,7 @@ func _ba_flow_f3(fails: int) -> int:
 				if str((bc_q["params"][0] as Dictionary).get("value", "")) != "tc_":
 					fails += 1
 					print("EC_FAIL: BD3d 选「场地·章节时间tc_」提交键=tc_（实测 %s）" % str((bc_q["params"][0] as Dictionary).get("value", "")))
+	ng.wizard_requested.connect(ed._ng_open_wizard)
 ## 连接：op 左操作数 ← q（值槽外供线）→编译展开=(life * 10)
 	(bc_q["params"][0] as Dictionary)["value"] = "life" ## 查询目录选「残机数量」
 	(bc_op["params"][0] as Dictionary)["value"] = "3"
@@ -988,6 +1056,436 @@ func _ba_flow_f3(fails: int) -> int:
 	return fails
 
 ## 【m200 作者裁定③】窗口偏好两勾选框（默认关·互斥）+项目设置「设置」「探针」空页签根修
+## 递归找指定文字的按钮（右坞检查器的按钮嵌在 HBox 里）
+func _bb_find_btn(root: Node, text0: String, out: Array) -> void:
+	for c in root.get_children():
+		if c is Button and str((c as Button).text) == text0:
+			out.append(c)
+		_bb_find_btn(c, text0, out)
+
+## 【m210·作者 20261226】编辑器层：端口命中／单行节点／框选与 Shift 多选／多选拖动·删除／
+## 连线样式（钝角折线·交叉点隧道·本机偏好落盘·设置页勾选）／向导选取／单实体连接／
+## 接错形状点名／否则如果按钮／工具条隔开不分组／保存再载入向导仍在
+func _bb_m210(fails: int) -> int:
+	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
+	var ed2: Control = cls.new()
+	var wrap7 := Control.new()
+	wrap7.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(wrap7)
+	wrap7.add_child(ed2)
+	ed2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await _aw_frames(4)
+	var path0: String = str(cls.editor_prefs_path)
+	var pref_file := "res://Tests/_tmp/m210_prefs.json" ## 本机偏好路径重定向到探针沙箱（不动作者真实偏好）
+	cls.editor_prefs_path = pref_file
+	if FileAccess.file_exists(pref_file):
+		DirAccess.remove_absolute(pref_file)
+	var dir0: String = FlowScriptStore.dir_override
+	FlowScriptStore.dir_override = "Tests/_tmp/ec_bb_scripts" ## 脚本读写沙箱（不进作者真实 scripts）
+	var sb_name := "__ec_bb_m210"
+	if FlowScriptStore.exists(sb_name):
+		FlowScriptStore.delete(sb_name)
+	ed2._on_ws_selected("logic")
+	await _aw_frames(2)
+	var ng: Control = ed2._ng
+	ng.view_zoom = 1.0
+	ng.view_off = Vector2.ZERO
+	ng.set_nodes([])
+	ed2._ng_script_name = sb_name
+	var mb := func(pressed: bool, p: Vector2, shift := false) -> InputEventMouseButton:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = p
+		ev.global_position = p
+		ev.shift_pressed = shift
+		return ev
+	var mm := func(p: Vector2) -> InputEventMouseMotion:
+		var em := InputEventMouseMotion.new()
+		em.position = p
+		em.global_position = p
+		return em
+	var click := func(p: Vector2, shift := false) -> void:
+		ng._gui_input(mb.call(true, p, shift))
+		ng._gui_input(mb.call(false, p, shift))
+	var last_wizard := func() -> PopupPanel:
+		var w: PopupPanel = null
+		for c0 in ed2.get_children():
+			if c0 is PopupPanel and (c0 as Node).get_script() != null \
+					and str(((c0 as Node).get_script() as Script).resource_path).ends_with("flow_param_wizard.gd"):
+				w = c0
+		return w
+	## BE1 单行节点：查询/常量=一行（参数选取在行右侧），运算节点仍是多行
+	var q_id: String = ng.add_node("q", Vector2(600, 600))
+	var cst_id: String = ng.add_node("cst", Vector2(600, 700))
+	var op_id: String = ng.add_node("op", Vector2(600, 800))
+	var q: Dictionary = ng.get_node_by_id(q_id)
+	var cst: Dictionary = ng.get_node_by_id(cst_id)
+	var op: Dictionary = ng.get_node_by_id(op_id)
+	var qrc: Rect2 = FlowGraph.node_rect(q)
+	var sr: Rect2 = ng._param_slot_rect(q, 0)
+	if qrc.size != Vector2(FlowGraph.WEDGE_W, FlowGraph.LINE_H) or FlowGraph.node_rect(cst).size != qrc.size \
+			or FlowGraph.node_rect(op).size.y <= FlowGraph.LINE_H or not qrc.encloses(sr) \
+			or sr.end.x > qrc.end.x - FlowGraph.LINE_CTRL_R + 0.01:
+		fails += 1
+		print("EC_FAIL: BE1 单行节点：q/cst=一行·参数选取在行右侧·op 多行——实测 %s 槽=%s op=%s" % [str(qrc), str(sr), str(FlowGraph.node_rect(op).size)])
+	## BE2 端口交互区=不小于接头字形：出口字形中心在节点右缘上——点字形外侧一半也命中；输入口同理
+	var po: Vector2 = ng._port_out(q)
+	ng._gui_input(mb.call(true, po + Vector2(6, 0)))
+	var be2: bool = str(ng._link_from) == q_id
+	ng._gui_input(mb.call(false, Vector2(5000, 5000)))
+	ng._gui_input(mb.call(true, po + Vector2(9.0, 0)))
+	be2 = be2 and str(ng._link_from) == q_id
+	ng._gui_input(mb.call(false, Vector2(5000, 5000)))
+	ng._gui_input(mb.call(true, po + Vector2(16, 0)))
+	be2 = be2 and str(ng._link_from) == "" and ng._box_active ## 超出半径=没命中端口=空白（框选起点）
+	ng._gui_input(mb.call(false, po + Vector2(16, 0)))
+	var pin: Vector2 = ng._port_in(op, 0)
+	ng._gui_input(mb.call(true, pin + Vector2(-6, 0)))
+	be2 = be2 and str(ng._rewire.get("to_id", "")) == op_id and int(ng._rewire.get("pi", -1)) == 0
+	ng._gui_input(mb.call(false, pin + Vector2(-400, 300)))
+	be2 = be2 and ng._rewire.is_empty() and str(ng._link_from) == "" and not ng._box_active
+	if not be2:
+		fails += 1
+		print("EC_FAIL: BE2 端口命中：字形外侧一半可点（半径 %s）；超出=空白——link=%s rew=%s box=%s" % [
+			str(ng.PORT_HIT), str(ng._link_from), str(ng._rewire), str(ng._box_active)])
+	## BE3 左键拖框=框选；Shift+点=加选；点空白=清选
+	var a_id: String = ng.add_node("func", Vector2(3000, 4000))
+	var b_id: String = ng.add_node("func", Vector2(3000, 4080))
+	var c_id: String = ng.add_node("func", Vector2(3000, 4160))
+	ng.set_node_op(a_id, "toast")
+	ng.set_node_op(b_id, "print")
+	ng.set_node_op(c_id, "toast")
+	var a: Dictionary = ng.get_node_by_id(a_id)
+	var b: Dictionary = ng.get_node_by_id(b_id)
+	ng.sel_id = ""
+	ng._gui_input(mb.call(true, Vector2(2990, 3990)))
+	ng._gui_input(mm.call(Vector2(3100, 4050)))
+	ng._gui_input(mm.call(Vector2(3400, 4200)))
+	ng._gui_input(mb.call(false, Vector2(3400, 4200)))
+	var be3: bool = ng.sel_ids.size() == 3 and ng.sel_ids.has(a_id) and ng.sel_ids.has(b_id) and ng.sel_ids.has(c_id)
+	click.call(Vector2(700, 612), true)
+	be3 = be3 and ng.sel_ids.size() == 4 and ng.sel_ids.has(q_id)
+	click.call(Vector2(2600, 2600))
+	be3 = be3 and ng.sel_ids.is_empty()
+	if not be3:
+		fails += 1
+		print("EC_FAIL: BE3 框选/Shift 加选/点空白清选——sel=%s" % str(ng.sel_ids))
+	## BE4 Shift+左键复数选取；点的已在选择里=取消选中
+	click.call(Vector2(3130, 4012))
+	var be4: bool = ng.sel_ids == [a_id]
+	click.call(Vector2(3130, 4092), true)
+	be4 = be4 and ng.sel_ids.size() == 2 and ng.sel_ids.has(b_id)
+	click.call(Vector2(3130, 4012), true)
+	be4 = be4 and ng.sel_ids == [b_id]
+	if not be4:
+		fails += 1
+		print("EC_FAIL: BE4 Shift 多选/再点取消——sel=%s" % str(ng.sel_ids))
+	## BE5 多选整体拖动：多次移动事件不累积；语句节点整块随动；落定同一吸附位移
+	var bk_id: String = ng.add_node("blk", Vector2(3600, 4000))
+	var bk: Dictionary = ng.get_node_by_id(bk_id)
+	ng.sel_id = b_id
+	click.call(Vector2(3700, 4012), true)
+	var be5: bool = ng.sel_ids.size() == 2 and ng.sel_ids.has(bk_id)
+	var pa0: Vector2 = b["pos"]
+	var pb0: Vector2 = bk["pos"]
+	ng._gui_input(mb.call(true, Vector2(3130, 4092)))
+	ng._gui_input(mm.call(Vector2(3150, 4132)))
+	var m1: Vector2 = (bk["pos"] as Vector2) - pb0
+	ng._gui_input(mm.call(Vector2(3170, 4172)))
+	var m2: Vector2 = (bk["pos"] as Vector2) - pb0
+	ng._gui_input(mm.call(Vector2(3180, 4180)))
+	ng._gui_input(mb.call(false, Vector2(3180, 4180)))
+	be5 = be5 and m1 == Vector2(20, 40) and m2 == Vector2(40, 80) \
+		and ((bk["pos"] as Vector2) - pb0) == Vector2(40, 80) and ((b["pos"] as Vector2) - pa0) == Vector2(40, 80)
+	if not be5:
+		fails += 1
+		print("EC_FAIL: BE5 多选拖动（多次移动事件/语句节点整块/同吸附）——m1=%s m2=%s b+%s bk+%s" % [
+			str(m1), str(m2), str((b["pos"] as Vector2) - pa0), str((bk["pos"] as Vector2) - pb0)])
+	## BE6 多选删除（点互不叠放的三个：a、语句节点、查询）
+	ng.sel_id = ""
+	click.call(Vector2(3130, 4012))
+	click.call(Vector2(pb0.x + 140, pb0.y + 92), true)
+	click.call(Vector2(700, 612), true)
+	var be6: bool = ng.sel_ids.size() == 3
+	var n_before: int = ng.nodes.size()
+	ed2._ng_del_sel()
+	be6 = be6 and ng.nodes.size() == n_before - 3 and ng.get_node_by_id(q_id).is_empty() \
+		and ng.get_node_by_id(bk_id).is_empty() and ng.get_node_by_id(a_id).is_empty() and ng.sel_ids.is_empty() \
+		and not ng.get_node_by_id(b_id).is_empty()
+	if not be6:
+		fails += 1
+		print("EC_FAIL: BE6 多选删除——sel=%s 节点 %d→%d" % [str(ng.sel_ids), n_before, ng.nodes.size()])
+	## BE7 连线样式：钝角折线（转角切 45°）＋本机偏好落盘＋设置页勾选框同源
+	ed2._ng_linestyle_set(false, 1) ## 先显式关隧道（缺省=开·补丁 J）——下面断言"开钝角不碰隧道"与缺省值无关
+	ed2._ng_linestyle_set(true, 0)
+	var prefs_txt: String = FileAccess.get_file_as_string(pref_file) if FileAccess.file_exists(pref_file) else ""
+	var be7: bool = ng.link_bevel and not ng.link_tunnel and prefs_txt.contains("\"ng_link_bevel\": true")
+	var cbx: CheckBox = ed2.find_child("NgLinkBevel", true, false)
+	if cbx == null:
+		ed2._open_project_settings() ## 设置页未建则建（项目设置窗的「设置」页签）
+		await _aw_frames(1)
+		cbx = ed2.find_child("NgLinkBevel", true, false)
+	be7 = be7 and cbx != null and cbx.button_pressed
+	var straight := PackedVector2Array([Vector2(0, 0), Vector2(200, 0), Vector2(200, 200), Vector2(400, 200)])
+	ng.link_bevel = false
+	be7 = be7 and ng._style_pts(straight) == straight
+	ng.link_bevel = true
+	var bvp: PackedVector2Array = ng._style_pts(straight)
+	var diag := true
+	for i in range(1, bvp.size()):
+		var d: Vector2 = bvp[i] - bvp[i - 1]
+		if not (d.x == 0.0 or d.y == 0.0 or is_equal_approx(absf(d.x), absf(d.y))):
+			diag = false
+	be7 = be7 and bvp.size() == 6 and diag
+	if cbx != null:
+		cbx.button_pressed = false ## 设置页勾选框=另一入口，同源
+	var prefs_txt2: String = FileAccess.get_file_as_string(pref_file) if FileAccess.file_exists(pref_file) else ""
+	be7 = be7 and not ng.link_bevel and not prefs_txt2.contains("\"ng_link_bevel\": true")
+	if not be7:
+		fails += 1
+		print("EC_FAIL: BE7 钝角折线/偏好落盘/设置页勾选——bevel=%s pts=%d prefs=%s" % [str(ng.link_bevel), bvp.size(), prefs_txt.replace("\n", "")])
+	## BE8 交叉点隧道：两条连线交叉处下层线记隧道；关=无
+	var l1: String = ng.add_node("func", Vector2(3000, 5000))
+	var l2: String = ng.add_node("func", Vector2(3000, 5160))
+	var l3: String = ng.add_node("func", Vector2(3900, 5300))
+	var l4: String = ng.add_node("func", Vector2(4100, 5240))
+	ng.set_node_op(l1, "toast")
+	ng.set_node_op(l2, "toast")
+	ng.set_node_op(l3, "toast")
+	ng.set_node_op(l4, "toast")
+	var link_ok: bool = ng.try_connect(l1, l3, 0) and ng.try_connect(l2, l4, 0)
+	ed2._ng_linestyle_set(true, 1) ## (开, 0=钝角折线 / 1=交叉点隧道)
+	ng.link_bevel = false
+	ng._draw()
+	var cross_on: Array = (ng._cross as Array).duplicate(true)
+	var any_cross := false
+	for cx in cross_on:
+		if not (cx as Array).is_empty():
+			any_cross = true
+	ed2._ng_linestyle_set(false, 1)
+	ng._draw()
+	var none_cross := true
+	for cx2 in ng._cross:
+		if not (cx2 as Array).is_empty():
+			none_cross = false
+	if not (link_ok and any_cross and none_cross and cross_on.size() == ng._wires().size()):
+		fails += 1
+		print("EC_FAIL: BE8 交叉点隧道——link=%s 开=%s 关无=%s" % [str(link_ok), str(any_cross), str(none_cross)])
+	## BE9 向导：选择器节点（种类+条件）→ 输出形状随之单/复数
+	var ts_id: String = ng.add_node("tsel", Vector2(600, 900))
+	var ts: Dictionary = ng.get_node_by_id(ts_id)
+	click.call(ng._param_slot_rect(ts, 0).get_center())
+	await _aw_frames(2)
+	var wz: PopupPanel = last_wizard.call()
+	var be9: bool = wz != null and str(ng._last_wizard.get("kind", "")) == "selector"
+	if wz != null:
+		var idx := -1
+		var wits: Array = wz.get("_items")
+		for wi in wits.size():
+			if str((wits[wi] as Dictionary).get("key", "")) == "iterate":
+				idx = wi
+		wz.set("_sel", idx)
+		wz.call("_show_detail")
+		(wz.get("_cond") as LineEdit).text = "hp>1"
+		wz.call("_confirm")
+		be9 = be9 and idx >= 0 and str((ts["params"][0] as Dictionary).get("value", "")) == "iterate" \
+			and str((ts["params"][1] as Dictionary).get("value", "")) == "hp>1" \
+			and FlowGraph.out_shape(ts, FlowGraph._index(ng.nodes)) == "list" \
+			and FlowGraph.expr_of(ts, FlowGraph._index(ng.nodes), [], 0) == "iterate(hp>1)"
+		wz.queue_free()
+		await _aw_frames(1)
+	else:
+		print("EC_FAIL: BE9a 选择器节点单击=向导（未挂到编辑器）")
+	## 再开：当前值带入（种类/条件拆回）；换单数种类→输出变单实体
+	click.call(ng._param_slot_rect(ts, 0).get_center())
+	await _aw_frames(2)
+	wz = last_wizard.call()
+	if wz == null or str(wz.get("cur_key")) != "iterate" or str(wz.get("cur_cond")) != "hp>1":
+		be9 = false
+		print("EC_FAIL: BE9b 向导带入当前值（key=%s cond=%s）" % [str(wz.get("cur_key")) if wz != null else "无", str(wz.get("cur_cond")) if wz != null else ""])
+	else:
+		var idx2 := -1
+		var wits2: Array = wz.get("_items")
+		for wi2 in wits2.size():
+			if str((wits2[wi2] as Dictionary).get("key", "")) == "closest":
+				idx2 = wi2
+		wz.set("_sel", idx2)
+		wz.call("_show_detail")
+		wz.call("_confirm")
+		be9 = be9 and str((ts["params"][0] as Dictionary).get("value", "")) == "closest" \
+			and FlowGraph.out_shape(ts) == FlowGraph.SHAPE_ENT and FlowGraph.expr_of(ts, {}, [], 0) == "closest()"
+		wz.queue_free()
+		await _aw_frames(1)
+	if not be9:
+		fails += 1
+		print("EC_FAIL: BE9 向导选选择器：种类/条件分写·单数=单实体口·复数=列表口")
+	## BE10 操作节点的「角色选择器」形参=向导选取（非填写）
+	ed2._ng_add_func_op("damage")
+	var dm: Dictionary = ng.get_node_by_id(ng.sel_id)
+	var dm_pi := -1
+	for pi in (dm.get("params", []) as Array).size():
+		if str(((dm["params"] as Array)[pi] as Dictionary).get("wizard", "")) == "selector":
+			dm_pi = pi
+	var be10: bool = dm_pi >= 0 and str(dm.get("func_op", "")) == "damage"
+	if be10:
+		click.call(ng._param_slot_rect(dm, dm_pi).get_center())
+		await _aw_frames(2)
+		wz = last_wizard.call()
+		be10 = wz != null and str(ng._last_wizard.get("kind", "")) == "selector"
+		if wz != null:
+			var idx3 := -1
+			var wits3: Array = wz.get("_items")
+			for wi3 in wits3.size():
+				if str((wits3[wi3] as Dictionary).get("key", "")) == "closest":
+					idx3 = wi3
+			wz.set("_sel", idx3)
+			wz.call("_confirm")
+			be10 = be10 and str(((dm["params"] as Array)[dm_pi] as Dictionary).get("value", "")) == "closest()"
+			wz.queue_free()
+			await _aw_frames(1)
+	if not be10:
+		fails += 1
+		print("EC_FAIL: BE10 操作节点的角色选择器形参=向导选取（实测 pi=%d）" % dm_pi)
+	## BE11 单实体连接：单数选择器→编号槽可连；复数→单数口不可连；已接的线在上游变复数后=编译点名
+	ng.apply_selector_pick(ts_id, 0, "closest", "", "")
+	var uby_id: String = ng.add_node("uby", Vector2(600, 1000))
+	var uby: Dictionary = ng.get_node_by_id(uby_id)
+	var be11: bool = FlowGraph.out_shape(ts) == FlowGraph.SHAPE_ENT and ng.try_connect(ts_id, uby_id, 0)
+	var lg_id: String = ng.add_node("lget", Vector2(600, 1100))
+	var lg: Dictionary = ng.get_node_by_id(lg_id)
+	((lg["params"] as Array)[1] as Dictionary)["value"] = "&"
+	var be11b: bool = ng.try_connect(ts_id, lg_id, 2) and FlowGraph.out_shape(lg, FlowGraph._index(ng.nodes)) == FlowGraph.SHAPE_ENT
+	ng.apply_selector_pick(ts_id, 0, "enemies", "", "")
+	var uby2_id: String = ng.add_node("uby", Vector2(600, 1200))
+	var cmp11: Dictionary = FlowGraph.compile(ng.nodes, "x")
+	var shape_err := ""
+	for e11 in (cmp11.get("errors", PackedStringArray()) as PackedStringArray):
+		if str(e11).contains("取位"):
+			shape_err = str(e11)
+	be11 = be11 and be11b and FlowGraph.out_shape(ts) == "list" and not ng.try_connect(ts_id, uby2_id, 0) \
+		and shape_err.contains("列表") and shape_err.contains("编号") \
+		and FlowGraph.out_shape(lg, FlowGraph._index(ng.nodes)) == "list"
+	if not be11:
+		fails += 1
+		print("EC_FAIL: BE11 单实体连接规则（单数→编号可连/复数→单数口不可连/上游变复数后点名）——err=%s" % shape_err)
+	ng.unlink(uby_id, 0)
+	ng.unlink(lg_id, 2)
+	## BE12 语句检查器「＋否则如果」「－否则如果」
+	var bk2_id: String = ng.add_node("blk", Vector2(4600, 6000))
+	var btns: Array = []
+	_bb_find_btn(ed2._ng_insp_box, "＋否则如果", btns)
+	var be12: bool = btns.size() == 1
+	if btns.size() == 1:
+		(btns[0] as Button).pressed.emit()
+		var bk2: Dictionary = ng.get_node_by_id(bk2_id)
+		be12 = FlowGraph.eif_count(bk2) == 1 and (bk2["params"] as Array).size() == 3 \
+			and FlowGraph.block_regions(bk2) == [FlowGraph.PORT_BODY, "eif1", FlowScript.BODY_ELSE]
+		btns.clear()
+		_bb_find_btn(ed2._ng_insp_box, "－否则如果", btns)
+		be12 = be12 and btns.size() == 1 and not (btns[0] as Button).disabled
+		if btns.size() == 1:
+			(btns[0] as Button).pressed.emit()
+		bk2 = ng.get_node_by_id(bk2_id)
+		be12 = be12 and FlowGraph.eif_count(bk2) == 0
+		btns.clear()
+		_bb_find_btn(ed2._ng_insp_box, "－否则如果", btns)
+		be12 = be12 and btns.size() == 1 and (btns[0] as Button).disabled
+	if not be12:
+		fails += 1
+		print("EC_FAIL: BE12 语句检查器＋/－否则如果（btns=%d）" % btns.size())
+	## BE13 工具条：间距隔开（10px）、窄窗自动折行、不分组（无分隔线/组名）
+	var tn: Node = (ed2._ng_link_pm.get_parent() as Node).get_parent()
+	var btn_n := 0
+	var grp_n := 0
+	for c in tn.get_children():
+		if c is BaseButton:
+			btn_n += 1
+		if c is VSeparator or c is HSeparator or c is Label:
+			grp_n += 1
+	if not (tn is HFlowContainer and btn_n == 15 and grp_n == 0 and (tn as Container).get_theme_constant("h_separation") == 10):
+		fails += 1
+		print("EC_FAIL: BE13 工具条隔开不分组（%s 按钮 %d 分组件 %d h_sep=%d）" % [
+			(tn as Node).get_class(), btn_n, grp_n, (tn as Container).get_theme_constant("h_separation") if tn is Container else -1])
+	## BE15 数据源向导：此前只能打字的槽（弹幕事件名等）从编辑器数据选取；「或直接填写」兜底
+	ed2._ng_add_func_op("danmaku")
+	var dn: Dictionary = ng.get_node_by_id(ng.sel_id)
+	var dn_pi := -1
+	for pi6 in (dn.get("params", []) as Array).size():
+		if str(((dn["params"] as Array)[pi6] as Dictionary).get("wizard", "")) == "dyn:events":
+			dn_pi = pi6
+	var ev_items: Array = ed2._ng_dyn_items("events")
+	var be15: bool = dn_pi >= 0 and ev_items.size() > 0 and ed2._ng_dyn_items("ops").size() > 20
+	if be15:
+		ng.unlink(str(dn.get("id", "")), dn_pi)
+		click.call(ng._param_slot_rect(dn, dn_pi).get_center())
+		await _aw_frames(2)
+		wz = last_wizard.call()
+		be15 = wz != null and str(wz.get("kind")) == "ext" and (wz.get("_items") as Array).size() == ev_items.size()
+		if wz != null:
+			wz.set("_sel", 0)
+			wz.call("_show_detail")
+			wz.call("_confirm")
+			be15 = be15 and str(((dn["params"] as Array)[dn_pi] as Dictionary).get("value", "")) == str((ev_items[0] as Array)[0])
+			wz.queue_free()
+			await _aw_frames(1)
+		else:
+			print("EC_FAIL: BE15a 弹幕事件名槽单击=数据源向导（未挂到编辑器）")
+	if be15:
+		click.call(ng._param_slot_rect(dn, dn_pi).get_center())
+		await _aw_frames(2)
+		wz = last_wizard.call()
+		be15 = wz != null and str(wz.get("cur_key")) == str((ev_items[0] as Array)[0])
+		if wz != null:
+			(wz.get("_free") as LineEdit).text = "my_typed_event"
+			wz.set("_free_dirty", true) ## 兜底框被改过=以它为准
+			wz.call("_confirm")
+			be15 = be15 and str(((dn["params"] as Array)[dn_pi] as Dictionary).get("value", "")) == "my_typed_event"
+			wz.queue_free()
+			await _aw_frames(1)
+	if not be15:
+		fails += 1
+		print("EC_FAIL: BE15 数据源向导（弹幕事件名选取/带入当前值/或直接填写）——pi=%d 目录=%d" % [dn_pi, ev_items.size()])
+	## BE14 保存再载入：向导标记随图落盘（载入后单击仍是向导，不是长下拉）
+	ed2._ng_demo()
+	var be14: bool = (FlowGraph.compile(ng.nodes, sb_name).get("errors", PackedStringArray()) as PackedStringArray).is_empty()
+	ed2._ng_flow_save()
+	be14 = be14 and FlowScriptStore.exists(sb_name)
+	ng.set_nodes([])
+	ed2._ng_load_script(sb_name)
+	var dm2: Dictionary = {}
+	for n0 in ng.nodes:
+		if str((n0 as Dictionary).get("func_op", "")) == "danmaku":
+			dm2 = n0
+	var pi4 := -1
+	for pi5 in (dm2.get("params", []) as Array).size():
+		if str(((dm2["params"] as Array)[pi5] as Dictionary).get("wizard", "")) == "selector":
+			pi4 = pi5
+	be14 = be14 and not dm2.is_empty() and pi4 >= 0
+	if be14:
+		ng.unlink(str(dm2.get("id", "")), pi4)
+		ng.view_zoom = 1.0
+		ng.view_off = Vector2.ZERO
+		click.call(ng._param_slot_rect(dm2, pi4).get_center())
+		await _aw_frames(2)
+		be14 = str(ng._last_wizard.get("kind", "")) == "selector" and last_wizard.call() != null
+	if not be14:
+		fails += 1
+		print("EC_FAIL: BE14 保存再载入后向导仍在（wizard 随图落盘）")
+	## 清理：偏好与脚本沙箱零残留
+	ed2._ng_linestyle_set(false, 0)
+	ed2._ng_linestyle_set(false, 1)
+	if FlowScriptStore.exists(sb_name):
+		FlowScriptStore.delete(sb_name)
+	FlowScriptStore.dir_override = dir0
+	cls.editor_prefs_path = path0
+	if FileAccess.file_exists(pref_file):
+		DirAccess.remove_absolute(pref_file)
+	wrap7.queue_free()
+	await _aw_frames(1)
+	print("BB_M210_OK")
+	return fails
+
 func _ax_settings(fails: int) -> int:
 	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
 	var path0: String = str(cls.editor_prefs_path)
@@ -2800,6 +3298,7 @@ func _ready() -> void:
 	fails = await _ay_flow_f1(fails) ## 【流程系统 F1】逻辑页原地改造+挂载UI+旧格式迁移
 	fails = await _az_flow_f2(fails) ## 【流程系统 F2】节点菜单窗口（作用范围）+角色/符卡/场地挂载+旧格式迁移
 	fails = await _ba_flow_f3(fails) ## 【流程系统 F3】代码块（if/for）节点图交互与编辑器接线
+	fails = await _bb_m210(fails) ## 【m210】端口命中/单行节点/框选多选/连线样式/向导/单实体连接/否则如果
 	fails = await _ax_settings(fails) ## 【m200】窗口偏好勾选框+项目设置空页签根修
 	fails = await _aw_layout(fails) ## 【m199】布局整治回归面
 	if fails == 0:

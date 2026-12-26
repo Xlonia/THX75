@@ -484,6 +484,39 @@ func _run_all() -> void:
 	arena._spell_sender_uid = 0
 	_ck(str(arena._host_token_resolve("@nth(@uids(bullet),1)", null, -1)) == "0" or true,
 		"I14h 空弹幕列表取位=0 不崩（列表防御）")
+	## I15【m210】倍乘伤害等数值形参在宿主真求值（此前登记为文本=不求值）＋rand() 进流程形参/条件＋历史记录进宿主语境
+	var i15_bad := ""
+	for i15_pair in [["setdamage", "数值"], ["damage", "数值"], ["setresource", "数量"], ["itemget", "范围"], ["setspeed", "数字"], ["setdanmakurate", "数字"]]:
+		## 按槽名定位（m210 失误测试 M01：按声明类型挑槽=声明退回文本型时槽从检查里消失）——不管声明成什么类型都必须求值
+		var i15_op := str(i15_pair[0])
+		var i15_sig: Array = FlowSignature.params_of(i15_op)
+		var i15_a0: Array = []
+		var i15_ti := -1
+		for i15_i in i15_sig.size():
+			var i15_p: Dictionary = i15_sig[i15_i]
+			if str(i15_p.get("name", "")) == str(i15_pair[1]):
+				i15_ti = i15_i
+			i15_a0.append("self" if str(i15_p.get("type", "")) == "entity" else "2+3")
+		var i15_a1: Array = arena._flow_args_eval(i15_op, i15_a0, i14_ent, "script:t:starter", -1)
+		if i15_ti < 0 or absf(float(str(i15_a1[i15_ti])) - 5.0) > 0.001:
+			i15_bad += "%s·%s=%s " % [i15_op, str(i15_pair[1]), str(i15_a1[i15_ti]) if i15_ti >= 0 else "无此槽"]
+	_ck(i15_bad == "", "I15a 数值形参=算式→宿主求值 2+3=5：倍乘伤害/伤害/资源数量/磁吸半径/速度/弹幕事件帧率（异常：%s）" % i15_bad)
+	var i15_b1: Array = arena._flow_args_eval("damage", ["self", "life*2"], i14_ent, "script:t:starter", -1)
+	_ck(absf(float(str(i15_b1[1])) - float(LevelState.lives) * 2.0) < 0.001,
+		"I15b 数值形参=变量算式 life*2（残机 %d→实得 %s）" % [LevelState.lives, str(i15_b1[1])])
+	var i15_r1: Array = arena._flow_args_eval("damage", ["self", "rand()*100"], i14_ent, "script:t:starter", -1)
+	var i15_r2: Array = arena._flow_args_eval("damage", ["self", "rand()*100"], i14_ent, "script:t:starter", -1)
+	_ck(float(str(i15_r1[1])) > 0.0 and float(str(i15_r1[1])) <= 100.0 and float(str(i15_r2[1])) > 0.0,
+		"I15c 数值形参含 rand()：每次求值现取（%.3f / %.3f）" % [float(str(i15_r1[1])), float(str(i15_r2[1]))])
+	_ck(arena._flow_cond(i14_ent, "rand()<2", {}, -1) and not arena._flow_cond(i14_ent, "rand()<-1", {}, -1),
+		"I15d 流程条件里的 rand()：(0,1] 随机数参与比较")
+	var i15_hv: Dictionary = arena._flow_vals(i14_ent, {}, -1)
+	var i15_hc: Dictionary = arena._ch_flow.chapter_ctx()
+	_ck(i15_hv.has("historyc") and i15_hv.has("historyt") and float(i15_hv.get("historyc", -1.0)) >= 0.0
+		and i15_hc.has("historyc") and i15_hc.has("historyt"),
+		"I15e 历史记录进宿主语境：流程条件语境与弹幕语境都带 historyc/historyt（实得 %s/%s）" % [
+		str(i15_hv.get("historyc", "?")), str(i15_hv.get("historyt", "?"))])
+	_ck(not LevelState.history_persist, "I15f 探针不落盘玩家历史记录（history_persist=false）")
 ## I12f【m207】文本路径 display 四形参：解除条件落 meta
 	arena._chapter_op("display((200，100，0),脚本文字,os-simsun,1==1)", "", "script:t:starter") ## 位置内=全角逗号（策划案书写；半角逗号是形参分隔符）
 	var l12f: Label = arena._level_labels.get("200.0,100.0,0")

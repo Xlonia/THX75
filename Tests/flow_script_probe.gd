@@ -716,13 +716,13 @@ func _ready() -> void:
 	var t15_lget: Dictionary = FlowGraph.make_node("lget", Vector2(0, 0), "lg1")
 	var t15_nth: Dictionary = FlowGraph.make_node("nth", Vector2(0, 0), "nt1")
 	var t15_ch_ok: bool = true
-	for t15_kv in [["qury", t15_qury, "num"], ["uby", t15_uby, "num"], ["lget", t15_lget, "list"], ["nth", t15_nth, "num"]]:
+	for t15_kv in [["qury", t15_qury, FlowGraph.SHAPE_ENT], ["uby", t15_uby, "num"], ["lget", t15_lget, "list"], ["nth", t15_nth, FlowGraph.SHAPE_ENT]]: ## 【m210】检索器/取位=单实体
 		if str((t15_kv[1] as Dictionary).get("out_dtype")) != str(t15_kv[2]):
 			t15_ch_ok = false
 	var t15_pair: bool = typeof((t15_qury["params"][1] as Dictionary).get("choices", [])) == TYPE_ARRAY \
 		and typeof(((t15_qury["params"][1] as Dictionary)["choices"] as Array)[0]) == TYPE_ARRAY
 	_chk(t15_ch_ok and t15_pair and FlowGraph.TYPE_TITLE.has("qury"),
-		"FS15a 四新节点（qury/uby/lget/nth）：out_dtype 与目录 choices 双列（键,中文名）")
+		"FS15a 四新节点（qury/uby/lget/nth）：out_dtype（【m210】检索器/取位=单实体 ent）与目录 choices 双列（键,中文名）")
 	(t15_qury["params"][0] as Dictionary)["value"] = "self"
 	(t15_qury["params"][1] as Dictionary)["value"] = "first"
 	(t15_qury["params"][2] as Dictionary)["value"] = "1"
@@ -770,5 +770,374 @@ func _ready() -> void:
 		and t15_keys.has("uid") and t15_keys.has("spell_sender")
 		and str(t15_keys["tc_"]).begins_with("场地·"),
 		"FS15f 查询目录：tc/tc_/t_field/uid/spell_sender 入册（按所属分类前缀）")
+	## ===== FS16【m210·作者 20261226】数值形参／选择器目录与单复数形状／向导目录说明／否则如果／落盘 =====
+	## FS16a 倍乘伤害等数值形参：dtype=num（方口——数字节点可拉线；表达式求值）
+	var t16_num_ok := true
+	var t16_num_bad := ""
+	for t16_pair in [["setdamage", "数值"], ["damage", "数值"], ["setresource", "数量"], ["itemget", "范围"], ["setspeed", "数字"], ["setdanmakurate", "数字"]]:
+		var t16_found := false
+		for t16_sp in FlowSignature.params_of(str(t16_pair[0])):
+			if str((t16_sp as Dictionary).get("name", "")) == str(t16_pair[1]):
+				t16_found = FlowSignature.dtype_of(t16_sp) == "num"
+		if not t16_found:
+			t16_num_bad += "%s·%s " % [str(t16_pair[0]), str(t16_pair[1])]
+		t16_num_ok = t16_num_ok and t16_found
+	_chk(t16_num_ok, "FS16a 数值形参 dtype=num：倍乘伤害/伤害/资源数量/磁吸半径/速度/弹幕事件帧率（异常：%s）" % t16_num_bad)
+	## FS16b 全部「角色选择器」形参=向导选取（wizard:selector）；ruleset 目标值=泛型口
+	var t16_wiz_n := 0
+	var t16_wiz_bad := ""
+	var t16_rs_any := false
+	for t16_op in FlowSignature.SIGNATURES.keys():
+		for t16_sp2 in FlowSignature.params_of(str(t16_op)):
+			if str((t16_sp2 as Dictionary).get("type", "")) == "entity":
+				t16_wiz_n += 1
+				if str((t16_sp2 as Dictionary).get("wizard", "")) != "selector":
+					t16_wiz_bad += "%s·%s " % [str(t16_op), str((t16_sp2 as Dictionary).get("name", ""))]
+			if str(t16_op) == "ruleset" and str((t16_sp2 as Dictionary).get("name", "")) == "目标值":
+				t16_rs_any = FlowSignature.dtype_of(t16_sp2) == "any"
+	_chk(t16_wiz_n >= 12 and t16_wiz_bad == "" and t16_rs_any,
+		"FS16b 角色选择器形参 %d 处全部=向导选取（异常：%s）；ruleset 目标值=泛型口" % [t16_wiz_n, t16_wiz_bad])
+	var t16_sd := FlowGraph._slot_dict({"name": "目标", "kind": "value", "type": "entity", "wizard": "selector", "opt": true}, {})
+	_chk(str(t16_sd.get("wizard", "")) == "selector" and bool(t16_sd.get("opt", false)) and FlowSignature.dtype_of(t16_sd) == "list",
+		"FS16c _slot_dict 透传 wizard/opt；entity 槽 dtype=list")
+	## FS16d 选择器目录：15 项；单数=ent、复数=list；裸名不带括号；函数式带括号/命题/类型
+	var t16_sel_ok := FlowGraph.SELECTORS.size() == 15 \
+		and str(FlowGraph.selector_meta("closest")["shape"]) == FlowGraph.SHAPE_ENT \
+		and str(FlowGraph.selector_meta("enemies")["shape"]) == "list" \
+		and FlowGraph.selector_shape("iterate") == "list" and FlowGraph.selector_shape("player") == FlowGraph.SHAPE_ENT \
+		and FlowGraph.selector_shape("nope") == "list" and FlowGraph.selector_shape("") == "list" \
+		and FlowGraph.selector_text("self", "", "") == "self" and FlowGraph.selector_text("player()", "", "") == "player" \
+		and FlowGraph.selector_text("enemies", "", "") == "enemies" \
+		and FlowGraph.selector_text("closest", "", "") == "closest()" and FlowGraph.selector_text("Boss()", "", "") == "boss()" \
+		and FlowGraph.selector_text("iterate", "hp>1", "") == "iterate(hp>1)" \
+		and FlowGraph.selector_text("geniterate", "hp>1", "Private") == "geniterate(hp>1,private)" \
+		and FlowGraph.selector_bare("enemy") and not FlowGraph.selector_bare("closest") \
+		and FlowGraph.selector_choices().size() == 15 and str((FlowGraph.selector_choices()[1] as Array)[1]).begins_with("单数·")
+	_chk(t16_sel_ok, "FS16d 选择器目录 15 项：单数=单实体/复数=列表；裸名 self/player/enemy/enemies；closest()/iterate(命题)/geniterate(命题,类型)")
+	## FS16e 形状兼容：单实体↔数字互通；单实体→列表口；列表不能接单数口
+	var t16_shape_ok := FlowGraph.shape_ok("ent", "num") and FlowGraph.shape_ok("num", "ent") \
+		and FlowGraph.shape_ok("ent", "list") and not FlowGraph.shape_ok("list", "ent") \
+		and not FlowGraph.shape_ok("num", "str") and not FlowGraph.shape_ok("list", "num") \
+		and FlowGraph.shape_ok("any", "str") and FlowGraph.shape_ok("prop", "prop") and not FlowGraph.shape_ok("prop", "num")
+	_chk(t16_shape_ok, "FS16e shape_ok：单实体↔数字互通／单实体可接列表口／列表不可接单数口／泛型通配")
+	## FS16f 输出形状推断：选择器节点按种类；检索器/取位=单实体；列表运算按规则；常量随目标
+	var t16_tsel := FlowGraph.make_node("tsel", Vector2.ZERO, "s1")
+	var t16_ts_ps: Array = t16_tsel["params"]
+	var t16_oshape := FlowGraph.out_shape(t16_tsel) == FlowGraph.SHAPE_ENT and str(t16_tsel.get("out_dtype")) == FlowGraph.SHAPE_ENT
+	(t16_ts_ps[0] as Dictionary)["value"] = "enemies"
+	t16_oshape = t16_oshape and FlowGraph.out_shape(t16_tsel) == "list"
+	(t16_ts_ps[0] as Dictionary)["value"] = "iterate"
+	(t16_ts_ps[1] as Dictionary)["value"] = "hp>1"
+	t16_oshape = t16_oshape and FlowGraph.out_shape(t16_tsel) == "list" \
+		and FlowGraph.expr_of(t16_tsel, {}, [], 0) == "iterate(hp>1)" and t16_ts_ps.size() == 3 \
+		and str((t16_ts_ps[1] as Dictionary).get("dtype")) == "prop" \
+		and str(((t16_ts_ps[0] as Dictionary).get("wizard", ""))) == "selector"
+	var t16_q := FlowGraph.make_node("q", Vector2.ZERO, "q1")
+	var t16_prop := FlowGraph.make_node("prop", Vector2.ZERO, "p1")
+	var t16_qury := FlowGraph.make_node("qury", Vector2.ZERO, "qr1")
+	var t16_nth := FlowGraph.make_node("nth", Vector2.ZERO, "n1")
+	var t16_lget := FlowGraph.make_node("lget", Vector2.ZERO, "lg1")
+	var t16_cst := FlowGraph.make_node("cst", Vector2.ZERO, "c1")
+	var t16_by := {"s1": t16_tsel, "q1": t16_q}
+	(t16_ts_ps[0] as Dictionary)["value"] = "closest"
+	(t16_ts_ps[1] as Dictionary)["value"] = ""
+	((t16_lget["params"] as Array)[1] as Dictionary)["value"] = "&"
+	((t16_lget["params"] as Array)[2] as Dictionary)["from"] = "s1" ## 右侧=单数选择器（在 hp>1 的角色里选最近的一个）
+	var t16_oshape2 := FlowGraph.out_shape(t16_q) == "num" and FlowGraph.out_shape(t16_prop) == "prop" \
+		and FlowGraph.out_shape(t16_qury) == FlowGraph.SHAPE_ENT and FlowGraph.out_shape(t16_nth) == FlowGraph.SHAPE_ENT \
+		and FlowGraph.out_shape(t16_lget, t16_by) == FlowGraph.SHAPE_ENT and FlowGraph.lget_shape(t16_lget, t16_by) == FlowGraph.SHAPE_ENT
+	((t16_lget["params"] as Array)[1] as Dictionary)["value"] = "+"
+	t16_oshape2 = t16_oshape2 and FlowGraph.out_shape(t16_lget, t16_by) == "list"
+	((t16_lget["params"] as Array)[0] as Dictionary)["from"] = "q1" ## 左侧=q（数字=单个编号）
+	((t16_lget["params"] as Array)[1] as Dictionary)["value"] = "-"
+	t16_oshape2 = t16_oshape2 and FlowGraph.out_shape(t16_lget, t16_by) == FlowGraph.SHAPE_ENT
+	((t16_lget["params"] as Array)[1] as Dictionary)["value"] = "pair"
+	t16_oshape2 = t16_oshape2 and FlowGraph.out_shape(t16_lget, t16_by) == "list"
+	t16_cst["out_dtype"] = "str"
+	t16_oshape2 = t16_oshape2 and FlowGraph.out_shape(t16_cst) == "str" and FlowGraph.slot_shape(t16_ts_ps[0], t16_by) == FlowGraph.SHAPE_ENT
+	_chk(t16_oshape and t16_oshape2, "FS16f 输出形状：选择器按种类单/复数；检索器·取位=单实体；交集遇单值/差集两侧单值=单实体；合并/拼接=列表")
+	## FS16g 查询目录逐项说明（向导右栏）＋向导槽
+	var t16_desc_bad := ""
+	for t16_it in FlowGraph.QUERY_ITEMS:
+		if str(FlowGraph.query_desc(str((t16_it as Array)[0]))) == "":
+			t16_desc_bad += str((t16_it as Array)[0]) + " "
+	var t16_q_wiz := str(((t16_q["params"] as Array)[0] as Dictionary).get("wizard", "")) == "query"
+	_chk(t16_desc_bad == "" and FlowGraph.QUERY_ITEMS.size() == 26 and t16_q_wiz
+		and str(((t16_qury["params"] as Array)[0] as Dictionary).get("wizard", "")) == "selector",
+		"FS16g 查询目录 %d 项逐项有说明（缺：%s）；查询/选择器槽=向导" % [FlowGraph.QUERY_ITEMS.size(), t16_desc_bad])
+	## FS16h 否则如果：编译=嵌套 if（数据/执行器零改动）；预览连写 elseif；反编译展平；往返不变
+	var t16_trig := FlowGraph.make_node("trig", Vector2.ZERO, "trig")
+	FlowGraph.set_preset(t16_trig, "movetick")
+	var t16_blk := FlowGraph.make_block(Vector2(300, 0), "blk1", "if")
+	(t16_blk["params"][1] as Dictionary)["value"] = "hp<50"
+	FlowGraph.set_eif_count([], t16_blk, 2)
+	var t16_bps: Array = t16_blk["params"]
+	(t16_bps[2] as Dictionary)["value"] = "hp<80"
+	(t16_bps[3] as Dictionary)["value"] = "hp<100"
+	var t16_ops := []
+	for t16_spec in [["a", "toast", "低", "body"], ["b", "print", "中", "eif1"], ["c", "toast", "高", "eif2"], ["d", "toast", "满", "else"]]:
+		var t16_fn := FlowGraph.make_node("func", Vector2.ZERO, str(t16_spec[0]))
+		FlowGraph.set_op(t16_fn, str(t16_spec[1]))
+		((t16_fn["params"] as Array)[1] as Dictionary)["value"] = str(t16_spec[2])
+		((t16_fn["params"] as Array)[0] as Dictionary)["from"] = "blk1"
+		((t16_fn["params"] as Array)[0] as Dictionary)["from_port"] = str(t16_spec[3])
+		t16_ops.append(t16_fn)
+	((t16_blk["params"] as Array)[0] as Dictionary)["from"] = "trig"
+	var t16_nodes: Array = [t16_trig, t16_blk]
+	t16_nodes.append_array(t16_ops)
+	var t16_cmp: Dictionary = FlowGraph.compile(t16_nodes, "t16_eif")
+	var t16_sc: FlowScript = t16_cmp.get("script")
+	var t16_eif_ok: bool = t16_sc != null and (t16_cmp.get("errors", PackedStringArray()) as PackedStringArray).is_empty() \
+		and str(t16_sc.ops[0]["op"]) == "if" and str((t16_sc.ops[0]["args"] as Array)[0]) == "hp<50" \
+		and (t16_sc.ops[0]["else"] as Array).size() == 1
+	var t16_in: Dictionary = (t16_sc.ops[0]["else"] as Array)[0] if (t16_sc != null and (t16_sc.ops[0]["else"] as Array).size() == 1) else {}
+	t16_eif_ok = t16_eif_ok and str(t16_in.get("op", "")) == "if" and str((t16_in.get("args", []) as Array)[0]) == "hp<80" \
+		and ((t16_in.get("else", []) as Array).size() == 1) and str((((t16_in["else"] as Array)[0] as Dictionary).get("args", []) as Array)[0]) == "hp<100"
+	t16_eif_ok = t16_eif_ok and t16_sc.errors().is_empty() and t16_sc.warnings().is_empty() \
+		and t16_sc.op_text(0) == "if(hp<50){toast(低)}elseif(hp<80){print(中)}elseif(hp<100){toast(高)}else{toast(满)}" \
+		and FlowScript.ops_text(t16_sc.ops) == t16_sc.op_text(0)
+	_chk(t16_eif_ok, "FS16h 否则如果编译=否则里只有一个如果的嵌套；预览连写 elseif——实测 %s" % (t16_sc.op_text(0) if t16_sc != null else "无脚本"))
+	var t16_nodes2: Array = FlowGraph.nodes_from_script(t16_sc)
+	var t16_blk2: Dictionary = {}
+	for t16_n2 in t16_nodes2:
+		if FlowGraph.is_block_node(t16_n2):
+			t16_blk2 = t16_n2
+	var t16_regs: Array = FlowGraph.block_regions(t16_blk2)
+	var t16_m_ok := t16_regs == [FlowGraph.PORT_BODY, "eif1", "eif2", FlowScript.BODY_ELSE]
+	for t16_rp in [["body", "toast"], ["eif1", "print"], ["eif2", "toast"], ["else", "toast"]]:
+		var t16_ms: Array = FlowGraph.block_members(t16_nodes2, str(t16_blk2.get("id", "")), str(t16_rp[0]))
+		t16_m_ok = t16_m_ok and t16_ms.size() == 1 and str((t16_ms[0] as Dictionary).get("func_op", "")) == str(t16_rp[1])
+	var t16_vals := []
+	for t16_p2 in t16_blk2.get("params", []):
+		t16_vals.append(str((t16_p2 as Dictionary).get("value", "")))
+	var t16_cmp2: Dictionary = FlowGraph.compile(t16_nodes2, "t16_eif")
+	var t16_sc2: FlowScript = t16_cmp2.get("script")
+	t16_m_ok = t16_m_ok and FlowGraph.eif_count(t16_blk2) == 2 and t16_vals == ["", "hp<50", "hp<80", "hp<100"] \
+		and t16_sc2 != null and t16_sc2.to_dict() == t16_sc.to_dict() and FlowGraph.port_zh(t16_blk2, "eif2") == "否则如果2" \
+		and FlowGraph.port_zh(t16_blk2, "else") == "否则" and str(FlowGraph.region_title(t16_blk2, "eif1")).begins_with("否则如果1") \
+		and FlowGraph.is_eif_port("eif3") and not FlowGraph.is_eif_port("else")
+	_chk(t16_m_ok, "FS16i 否则如果反编译展平：一个语句节点·4 语块顺序 则→否则如果1→否则如果2→否则·条件槽保留·再编译与原脚本相同")
+	var t16_rs: Dictionary = FlowGraph.block_rects(t16_nodes2, t16_blk2)
+	var t16_c: Dictionary = {}
+	for t16_n3 in t16_nodes2:
+		if str((t16_n3 as Dictionary).get("id", "")) == "c":
+			t16_c = t16_n3
+	var t16_c_pos: Vector2 = t16_c.get("pos", Vector2.ZERO)
+	FlowGraph.set_eif_count(t16_nodes2, t16_blk2, 1)
+	var t16_c_p0: Dictionary = FlowGraph._p0(t16_c)
+	var t16_red_ok: bool = FlowGraph.eif_count(t16_blk2) == 1 and (t16_blk2.get("params", []) as Array).size() == 3 \
+		and str(t16_c_p0.get("from", "")) == "" and (t16_c.get("pos", Vector2.ZERO)) == t16_c_pos \
+		and FlowGraph.block_regions(t16_blk2) == [FlowGraph.PORT_BODY, "eif1", FlowScript.BODY_ELSE]
+	FlowGraph.set_block_kind(t16_nodes2, t16_blk2, "while")
+	var t16_b: Dictionary = {}
+	for t16_n4 in t16_nodes2:
+		if str((t16_n4 as Dictionary).get("id", "")) == "b":
+			t16_b = t16_n4
+	t16_red_ok = t16_red_ok and FlowGraph.eif_count(t16_blk2) == 0 and FlowGraph.block_regions(t16_blk2) == [FlowGraph.PORT_BODY] \
+		and str(FlowGraph._p0(t16_b).get("from", "")) == ""
+	var t16_blk3 := FlowGraph.make_block(Vector2.ZERO, "blk3", "if")
+	FlowGraph.set_eif_count([], t16_blk3, 30)
+	_chk(t16_red_ok and FlowGraph.eif_count(t16_blk3) == FlowGraph.EIF_MAX and (t16_blk3["params"] as Array).size() == 2 + FlowGraph.EIF_MAX \
+		and ((t16_rs["eif1"] as Dictionary)["frame"] as Rect2).position.y >= ((t16_rs["body"] as Dictionary)["frame"] as Rect2).end.y - 0.001,
+		"FS16j 减「否则如果」=成员留原处·接续断开；换语句种类=分支取消；上限 %d；语块框自上而下 则→否则如果" % FlowGraph.EIF_MAX)
+	var t16_bad := FlowGraph.make_node("func", Vector2.ZERO, "x9")
+	FlowGraph.set_op(t16_bad, "toast")
+	((t16_bad["params"] as Array)[0] as Dictionary)["from"] = "blk1"
+	((t16_bad["params"] as Array)[0] as Dictionary)["from_port"] = "eif3"
+	var t16_nodes3: Array = [t16_trig, t16_blk, t16_bad]
+	((t16_bad["params"] as Array)[1] as Dictionary)["value"] = "x"
+	((t16_blk["params"] as Array)[0] as Dictionary)["from"] = "trig"
+	var t16_cmp3: Dictionary = FlowGraph.compile(t16_nodes3, "t16_badport")
+	var t16_port_bad := ""
+	for t16_e3 in (t16_cmp3.get("errors", PackedStringArray()) as PackedStringArray):
+		if str(t16_e3).contains("「否则如果3」口"):
+			t16_port_bad = str(t16_e3)
+			break
+	_chk(t16_port_bad.contains("「否则如果3」口") and t16_port_bad.contains("没有这个语块"),
+		"FS16k 接到不存在的「否则如果3」口=结构错点名（实测 %s）" % t16_port_bad)
+	## FS16l 落盘往返：wizard/opt/eif 随图存读（m209 choices 落盘同类问题）
+	var t16_dmg := FlowGraph.make_node("func", Vector2.ZERO, "dmg1")
+	FlowGraph.set_op(t16_dmg, "cancel") ## 角色选择器槽=向导+可留空（opt）
+	((t16_dmg["params"] as Array)[1] as Dictionary)["value"] = "closest"
+	var t16_plain: Array = FlowScriptStore.nodes_to_plain([t16_trig, t16_blk, t16_q, t16_dmg, t16_tsel])
+	var t16_back: Array = FlowScriptStore.nodes_from_plain(JSON.parse_string(JSON.stringify(t16_plain)))
+	var t16_rt_ok := false
+	for t16_nb in t16_back:
+		var t16_nbd: Dictionary = t16_nb
+		if str(t16_nbd.get("id", "")) == "blk1":
+			t16_rt_ok = FlowGraph.eif_count(t16_nbd) == 2 and (t16_nbd.get("params", []) as Array).size() == 4
+		if str(t16_nbd.get("id", "")) == "q1":
+			t16_rt_ok = t16_rt_ok and str((((t16_nbd["params"] as Array)[0] as Dictionary)).get("wizard", "")) == "query"
+		if str(t16_nbd.get("id", "")) == "dmg1":
+			var t16_ps: Array = t16_nbd.get("params", [])
+			var t16_w_found := false
+			var t16_o_found := false
+			for t16_pd in t16_ps:
+				if str((t16_pd as Dictionary).get("wizard", "")) == "selector":
+					t16_w_found = true
+				if bool((t16_pd as Dictionary).get("opt", false)):
+					t16_o_found = true
+			t16_rt_ok = t16_rt_ok and t16_w_found and t16_o_found
+		if str(t16_nbd.get("id", "")) == "s1":
+			t16_rt_ok = t16_rt_ok and ((t16_nbd["params"] as Array)[2] as Dictionary).has("choices")
+	_chk(t16_rt_ok, "FS16l 落盘往返：wizard/opt/eif/choices 随图存读不失真（保存再载入向导仍在）")
+	## FS16m【m210·地毯式盘点】本该选取却靠打字的槽全部接了数据源向导
+	var t16_wmap := {}
+	var t16_dyn_n := 0
+	var t16_dyn_bad := ""
+	for t16_op4 in FlowSignature.SIGNATURES.keys():
+		for t16_sp4 in FlowSignature.params_of(str(t16_op4)):
+			var t16_ty := str((t16_sp4 as Dictionary).get("type", ""))
+			var t16_wz := str((t16_sp4 as Dictionary).get("wizard", ""))
+			t16_wmap["%s·%s" % [str(t16_op4), str((t16_sp4 as Dictionary).get("name", ""))]] = t16_wz
+			if t16_ty == "event" or t16_ty == "danmaku_sel" or t16_ty == "clip":
+				t16_dyn_n += 1
+				if t16_wz != ("dyn:clips" if t16_ty == "clip" else "dyn:events"):
+					t16_dyn_bad += "%s·%s " % [str(t16_op4), str((t16_sp4 as Dictionary).get("name", ""))]
+	var t16_named_ok := str(t16_wmap.get("setspell·符卡名称", "")) == "dyn:spells" \
+		and str(t16_wmap.get("cancel·操作方法名", "")) == "dyn:ops" and str(t16_wmap.get("letchara·角色操作", "")) == "dyn:ops" \
+		and str(t16_wmap.get("letenemy·角色操作", "")) == "dyn:ops" and str(t16_wmap.get("ruleset·规则tag", "")) == "dyn:rule_tags" \
+		and str(t16_wmap.get("for·遍历", "")) == "selector"
+	var t16_fb_ok := false
+	for t16_fp in PresetTriggers.params_of("l_feedback"):
+		if str((t16_fp as Dictionary).get("name", "")) == "事件":
+			t16_fb_ok = ((t16_fp as Dictionary).get("choices", []) as Array).size() == 12 ## 固定 12 项=列式选取（短目录用下拉）
+	_chk(t16_dyn_n >= 16 and t16_dyn_bad == "" and t16_named_ok and t16_fb_ok,
+		"FS16m 数据源向导：弹幕事件/弹幕选择/片段名 %d 处=dyn:events/clips；符卡名/操作名/规则 tag/循环遍历=向导；反馈触发器事件=12 项列式选取（异常：%s）" % [t16_dyn_n, t16_dyn_bad])
+	## ===== FS17【m210·作者 20261226】rand() 弹幕表达式／historyc·historyt（章节数据·玩家历史记录）=====
+	## FS17a rand() 改写（策划案：从 (0,1] 的一个随机数）；同族随机函数与无关写法不动
+	var t17_tr_ok: bool = DanmakuExpr._translate("rand()") == "(1.0-randf())" \
+		and DanmakuExpr._translate("1+2*rand()") == "1+2*(1.0-randf())" \
+		and DanmakuExpr._translate(" rand ( ) ").strip_edges() == "(1.0-randf())" \
+		and DanmakuExpr._translate("randf_range(1,2)") == "randf_range(1,2)" \
+		and DanmakuExpr._translate("xrand()") == "xrand()" and DanmakuExpr._translate("randomp") == "randomp" \
+		and DanmakuExpr._translate("log (2,8)") == "(log(8)/log(2))" and DanmakuExpr._translate("ave (1,2)") == "(1+2)/2" \
+		and DanmakuExpr._translate("gettarget (x)") == "target_x" ## 策划案书写习惯=函数名与括号间留空格
+	_chk(t17_tr_ok, "FS17a rand()→(1.0-randf()) 词边界改写；randf_range/无关标识符不动；函数名后留空格（rand ()/log (x,y)）照样改写")
+	## FS17b 含随机数的表达式不做常量折叠：每次求值现取，落在 (0,1]
+	var t17_ex := DanmakuExpr.new()
+	var t17_c_ok: bool = t17_ex.compile("rand()", PackedStringArray()) and not t17_ex.is_constant()
+	var t17_vals: Array = []
+	for t17_i in 200:
+		t17_vals.append(t17_ex.execute_dict({}))
+	var t17_all_in: bool = true
+	var t17_distinct := {}
+	for t17_v in t17_vals:
+		if float(t17_v) <= 0.0 or float(t17_v) > 1.0:
+			t17_all_in = false
+		t17_distinct[float(t17_v)] = true
+	var t17_ex2 := DanmakuExpr.new()
+	t17_ex2.compile("1+1", PackedStringArray())
+	_chk(t17_c_ok and t17_all_in and t17_distinct.size() > 100 and t17_ex2.is_constant() and is_equal_approx(t17_ex2.const_value(), 2.0),
+		"FS17b rand() 编译成立·非常量（200 次求值 %d 个不同值·全在 (0,1]）；真常量照常折叠" % t17_distinct.size())
+	var t17_ex3 := DanmakuExpr.new()
+	var t17_mix_ok: bool = t17_ex3.compile("rand()*10+t", PackedStringArray(["t"])) and not t17_ex3.is_constant() \
+		and t17_ex3.eval_num({"t": 5.0}) > 5.0 and t17_ex3.eval_num({"t": 5.0}) <= 15.0
+	_chk(t17_mix_ok, "FS17c rand() 与变量混用：求值随随机数变化")
+	## FS17d 事件参数字段（speed 等）直接写 rand()：编译通过、非常量
+	var t17_ev := DanmakuEventData.new()
+	t17_ev.event_name = "t17_rand"
+	t17_ev.speed = "rand()*100"
+	var t17_errs: Array[String] = t17_ev.compile()
+	var t17_sp: float = t17_ev.ex_speed.eval_num({}) if t17_ev.ex_speed != null else -1.0
+	var t17_sp2: float = t17_ev.ex_speed.eval_num({}) if t17_ev.ex_speed != null else -1.0
+	_chk(t17_errs.is_empty() and t17_ev.ex_speed != null and not t17_ev.ex_speed.is_constant() \
+		and t17_sp > 0.0 and t17_sp <= 100.0 and t17_sp2 > 0.0 and t17_sp2 <= 100.0,
+		"FS17d 事件参数 speed=rand()*100：编译通过（此前=解析失败取默认）·两次求值 %.3f / %.3f" % [t17_sp, t17_sp2])
+	## FS17e 流程条件（eval_cond）里的 rand()
+	var t17_true := 0
+	var t17_false := 0
+	for t17_j in 300:
+		if FlowGraph.eval_cond("rand()<0.5", {}):
+			t17_true += 1
+		else:
+			t17_false += 1
+	_chk(t17_true > 60 and t17_false > 60, "FS17e 流程条件 rand()<0.5：300 次里 真 %d／假 %d（每次求值现取）" % [t17_true, t17_false])
+	## FS17f 历史记录（内存口径）：此前=不含本次到访
+	var t17_hp0: bool = LevelState.history_persist
+	var t17_hpath0: String = LevelState.history_path
+	LevelState.history_persist = false
+	LevelState.history.clear()
+	LevelState.history_visits_reset()
+	var t17_v0: Dictionary = LevelState.history_view("c1")
+	LevelState.history_visit_enter("c1")
+	var t17_v1: Dictionary = LevelState.history_view("c1")
+	LevelState.history_visit_leave("c1", true)
+	var t17_v2: Dictionary = LevelState.history_view("c1")
+	LevelState.history_visit_enter("c1")
+	var t17_v3: Dictionary = LevelState.history_view("c1")
+	LevelState.history_visit_leave("c1", false)
+	var t17_v4: Dictionary = LevelState.history_view("c1")
+	_chk(t17_v0 == {"historyc": 0.0, "historyt": 0.0} and t17_v1 == {"historyc": 0.0, "historyt": 0.0}
+		and t17_v2 == {"historyc": 1.0, "historyt": 1.0} and t17_v3 == {"historyc": 1.0, "historyt": 1.0}
+		and t17_v4 == {"historyc": 1.0, "historyt": 2.0} and LevelState.history_text("c1") == "1/2",
+		"FS17f 历史记录口径：首次到访 0/0→通关后 1/1→再到访中 1/1→未通关离开 1/2（此前=不含本次）")
+	## FS17g 落盘往返（路径重定向到探针沙箱——不碰玩家真实记录）
+	var t17_hp_file := "res://Tests/_tmp/m210_history_probe.json"
+	if FileAccess.file_exists(t17_hp_file):
+		DirAccess.remove_absolute(t17_hp_file)
+	LevelState.history_persist = true
+	LevelState.history_path = t17_hp_file
+	LevelState.history.clear()
+	LevelState._history_loaded = false
+	LevelState.history_visit_enter("cX")
+	var t17_file_ok: bool = FileAccess.file_exists(t17_hp_file)
+	LevelState.history.clear() ## 模拟重启
+	LevelState._history_loaded = false
+	LevelState.history_load()
+	var t17_rl: Dictionary = LevelState.history_of("cX")
+	_chk(t17_file_ok and int(t17_rl.get("t", -1)) == 1,
+		"FS17g 历史记录落盘往返：进入后写盘·重读=进入 1 次（路径=探针沙箱）")
+	LevelState.history_persist = false
+	LevelState.history_path = t17_hpath0
+	LevelState.history.clear()
+	LevelState.history_visits_reset()
+	LevelState._history_loaded = false
+	if FileAccess.file_exists(t17_hp_file):
+		DirAccess.remove_absolute(t17_hp_file)
+	## FS17h ChapterFlow 接线：进入记账·结束记通关·条件语境与弹幕语境带 historyc/historyt
+	var t17_flow := ChapterFlow.new()
+	t17_flow.level_scripts_auto = false
+	LevelState.history.clear()
+	LevelState.history_visits_reset()
+	var t17_rows: Array = [
+		{"id": "c1", "name": "C1", "order": "1", "loop": "trigged", "transition": "next"},
+		{"id": "c2", "name": "C2", "order": "2", "loop": "trigged"},
+	]
+	t17_flow.start_rows(t17_rows)
+	var t17_cv1: Dictionary = LevelState.history_view("c1")
+	var t17_mem1: Dictionary = t17_flow.run[0] if not t17_flow.run.is_empty() else {}
+	var t17_vals1: Dictionary = t17_flow._cond_vals(t17_mem1)
+	t17_flow.trigged()
+	var t17_cv2: Dictionary = LevelState.history_view("c1")
+	var t17_cv3: Dictionary = LevelState.history_view("c2")
+	var t17_ctx: Dictionary = t17_flow.chapter_ctx()
+	var t17_cv_ok: bool = t17_cv1 == {"historyc": 0.0, "historyt": 0.0} and t17_cv2 == {"historyc": 1.0, "historyt": 1.0} \
+		and t17_cv3 == {"historyc": 0.0, "historyt": 0.0} \
+		and float(t17_vals1.get("historyc", -1.0)) == 0.0 and float(t17_vals1.get("historyt", -1.0)) == 0.0 \
+		and float(t17_ctx.get("historyc", -1.0)) == 0.0 and float(t17_ctx.get("historyt", -1.0)) == 0.0 \
+		and int(LevelState.history_of("c1").get("c", 0)) == 1 and int(LevelState.history_of("c2").get("t", 0)) == 1
+	_chk(t17_cv_ok, "FS17h ChapterFlow：进入 c1 记一笔（到访中读 0/0）→trigged 结束=通关 1/1→进入 c2；条件语境/弹幕语境带 historyc/historyt")
+	## FS17i 阈值条件含随机数=每拍重新掷（引用输入不变也求值）；纯常量条件仍只在首次为真
+	var t17_edge_rand := 0
+	for t17_k in 300:
+		if t17_flow._threshold_edge("t17r", "historyt>=0 and rand()<0.5", {}):
+			t17_edge_rand += 1
+	var t17_edge_const := 0
+	for t17_k2 in 10:
+		if t17_flow._threshold_edge("t17c", "historyt>=0", {}):
+			t17_edge_const += 1
+	_chk(t17_edge_rand > 10 and t17_edge_const == 1,
+		"FS17i 阈值上升沿：含 rand() 的条件每拍重新掷（300 拍触发 %d 次）；不含随机数的常量条件只首拍 1 次（实测 %d）" % [t17_edge_rand, t17_edge_const])
+	var t17_vars_ok: bool = "historyc" in t17_flow._cond_vars() and "historyt" in t17_flow._cond_vars() \
+		and "historyc" in DanmakuEventData.EXPR_VARS and "historyt" in DanmakuEventData.EXPR_VARS \
+		and FlowGraph.query_desc("historyc") != "" and FlowGraph.query_desc("historyt") != "" \
+		and t17_flow.history_track == true
+	_chk(t17_vars_ok, "FS17j 变量表：流程条件语境与弹幕 EXPR_VARS 都含 historyc/historyt；查询目录有说明；记账开关缺省开")
+	t17_flow.free()
+	LevelState.history.clear()
+	LevelState.history_visits_reset()
+	_chk(not LevelState.history_persist and LevelState.history_view("c1") == {"historyc": 0.0, "historyt": 0.0},
+		"FS17k 收尾：历史记录状态复原（不落盘·空记录——探针不碰玩家真实记录）")
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)
