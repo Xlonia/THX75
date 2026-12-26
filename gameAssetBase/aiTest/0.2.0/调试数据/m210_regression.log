@@ -1,0 +1,27 @@
+EC        PASS       rc=0    29s    bad=0
+FSP       PASS       rc=0    6s     bad=0
+FMP       PASS       rc=0    7s     bad=0
+FRT       PASS       rc=0    5s     bad=0
+FC        PASS       rc=0    9s     bad=0
+A7        PASS       rc=0    5s     bad=0
+M172      PASS       rc=0    4s     bad=0
+CLIP      PASS       rc=0    6s     bad=0
+EDT       PASS       rc=0    8s     bad=0
+SPCLASS   PASS       rc=0    6s     bad=0
+TEXID     PASS       rc=0    6s     bad=0
+CHAP      PASS       rc=0    7s     bad=0
+CT        PASS       rc=0    6s     bad=0
+SMOKE     PASS       rc=0    7s     bad=0
+AE        PASS       rc=0    8s     bad=0
+KIT       PASS       rc=0    4s     bad=0
+ENT       PASS       rc=0    4s     bad=0
+EXT       PASS       rc=0    4s     bad=0
+tex_scan  PASS       rc=0    4s     bad=0
+tex_state FAIL       rc=0    4s     bad=0
+    tail: [B] DanmakuTex.DATA_BASE=res://gameAssetBase/shooting/danmaku16pxs scanned=false index=0
+    tail: [B] ammos0 resolve=true
+    tail: [C] shim CSV paths=res://gameAssetBase/danmaku_event_regular.csv
+FRULE     PASS       rc=0    6s     bad=0
+MD5 files=984 changed=0 aggregate=bb86a1fdbf3d
+REGRESSION_DONE items=21 pass=20 fail=1 md5_changed=0
+REG_EXIT=0

@@ -1,0 +1,138 @@
+RECOVERED 0
+---- M01 倍乘伤害数值形参退回文本型（W 口） => MISSED
+   fsp rc=1 fails=1 se=0 hit={'FS16a': 1, 'I15a': 0} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS16a 数值形参 dtype=num：倍乘伤害/伤害/资源数量/磁吸半径/速度/弹幕事件帧率（异常：setdamage·数值 ）
+   fmp rc=0 fails=0 se=0 hit={'FS16a': 0, 'I15a': 0} | FLOWMOUNT_DONE fails=0
+---- M02 单数选择器 closest 的输出形状退回列表 => CAUGHT
+   fsp rc=1 fails=2 se=0 hit={'FS16d': 1, 'FS16f': 1} | FLOWSCRIPT_DONE fails=2
+       FSP FAIL FS16d 选择器目录 15 项：单数=单实体/复数=列表；裸名 self/player/enemy/enemies；closest()/iterate(命题)/geniterate(命题,类型)
+       FSP FAIL FS16f 输出形状：选择器按种类单/复数；检索器·取位=单实体；交集遇单值/差集两侧单值=单实体；合并/拼接=列表
+---- M03 单实体↔数字互通规则去掉 => CAUGHT
+   fsp rc=1 fails=1 se=0 hit={'FS16e': 1} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS16e shape_ok：单实体↔数字互通／单实体可接列表口／列表不可接单数口／泛型通配
+---- M03b 列表反向接单数口被放行 => CAUGHT
+   fsp rc=1 fails=1 se=0 hit={'FS16e': 1} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS16e shape_ok：单实体↔数字互通／单实体可接列表口／列表不可接单数口／泛型通配
+---- M05 否则如果编译顺序写反（自首向末包） => CAUGHT
+   fsp rc=1 fails=2 se=0 hit={'FS16h': 1} | FLOWSCRIPT_DONE fails=2
+       FSP FAIL FS16h 否则如果编译=否则里只有一个如果的嵌套；预览连写 elseif——实测 if(hp<50){toast(低)}elseif(hp<100){toast(高)}elseif(hp<80){print(中)}else{toast(满)}
+       FSP FAIL FS16i 否则如果反编译展平：一个语句节点·4 语块顺序 则→否则如果1→否则如果2→否则·条件槽保留·再编译与原脚本相同
+---- M06 否则如果反编译不展平 => CAUGHT-但探针有脚本错误
+   fsp rc=1 fails=2 se=1 hit={'FS16i': 1} | FLOWSCRIPT_DONE fails=2
+       FSP FAIL FS16i 否则如果反编译展平：一个语句节点·4 语块顺序 则→否则如果1→否则如果2→否则·条件槽保留·再编译与原脚本相同
+       FSP FAIL FS16j 减「否则如果」=成员留原处·接续断开；换语句种类=分支取消；上限 8；语块框自上而下 则→否则如果
+---- M07 向导标记不随图落盘（保存再载入=长下拉复发） => CAUGHT
+   fsp rc=1 fails=1 se=0 hit={'FS16l': 1} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS16l 落盘往返：wizard/opt/eif/choices 随图存读不失真（保存再载入向导仍在）
+---- M08 rand() 改写丢词边界（xrand() 也被改） => CAUGHT
+   fsp rc=1 fails=1 se=0 hit={'FS17a': 1} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS17a rand()→(1.0-randf()) 词边界改写；randf_range/无关标识符不动；函数名后留空格（rand ()/log (x,y)）照样改写
+---- M09 rand() 表达式被当常量折叠 => CAUGHT
+   fsp rc=1 fails=3 se=0 hit={'FS17b': 1} | FLOWSCRIPT_DONE fails=3
+       FSP FAIL FS17b rand() 编译成立·非常量（200 次求值 1 个不同值·全在 (0,1]）；真常量照常折叠
+       FSP FAIL FS17d 事件参数 speed=rand()*100：编译通过（此前=解析失败取默认）·两次求值 94.958 / 94.958
+       FSP FAIL FS17e 流程条件 rand()<0.5：300 次里 真 300／假 0（每次求值现取）
+---- M10 到访中的挑战次数不减（含本次） => CAUGHT
+   fsp rc=1 fails=2 se=0 hit={'FS17f': 1, 'FS17h': 1} | FLOWSCRIPT_DONE fails=2
+       FSP FAIL FS17f 历史记录口径：首次到访 0/0→通关后 1/1→再到访中 1/1→未通关离开 1/2（此前=不含本次）
+       FSP FAIL FS17h ChapterFlow：进入 c1 记一笔（到访中读 0/0）→trigged 结束=通关 1/1→进入 c2；条件语境/弹幕语境带 historyc/historyt
+---- M11 进入章节不记账 => CAUGHT
+   fsp rc=1 fails=1 se=0 hit={'FS17h': 1} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS17h ChapterFlow：进入 c1 记一笔（到访中读 0/0）→trigged 结束=通关 1/1→进入 c2；条件语境/弹幕语境带 historyc/historyt
+---- M12 含 rand() 的阈值条件不每拍重掷 => CAUGHT
+   fsp rc=1 fails=1 se=0 hit={'FS17i': 1} | FLOWSCRIPT_DONE fails=1
+       FSP FAIL FS17i 阈值上升沿：含 rand() 的条件每拍重新掷（300 拍触发 0 次）；不含随机数的常量条件只首拍 1 次（实测 1）
+---- M13 宿主无条件落盘历史记录（路径改指沙箱——不碰玩家真实记录） => CAUGHT
+   fmp rc=1 fails=1 se=0 hit={'I15f': 1} | FLOWMOUNT_DONE fails=1
+       FLOWMOUNT_FAIL: I15f 探针不落盘玩家历史记录（history_persist=false）
+---- M14 宿主对数值形参不求值 => CAUGHT
+   fmp rc=1 fails=6 se=0 hit={'I15a': 1, 'I15b': 1, 'I15c': 1} | FLOWMOUNT_DONE fails=6
+       FLOWMOUNT_FAIL: I13a 数值形参表达式：bonus(life*10)→残机 5×10=+50（实得 +0）
+       FLOWMOUNT_FAIL: I13b 纯算式：bonus(1+1)=+2（累计 50+2）
+       FLOWMOUNT_FAIL: I13c 合法数字直通（零开销路径）：bonus(3)=+3（累计 52+3）
+---- M04 编译不点名接错形状的线 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE11': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE11 单实体连接规则（单数→编号可连/复数→单数口不可连/上游变复数后点名）——err=
+       EC_FAIL: 共 1
+---- M15 查询/常量节点退回两行 => CAUGHT
+   ec rc=0 fails=3 se=0 hit={'BE1': 2} | EC_FAIL: 共 2
+       EC_FAIL: BE1 单行节点：q/cst 高应=LINE_H（op 多行不变）——实测 q=(176.0, 44.0) cst=(176.0, 44.0) op=(263.0, 90.0)
+       EC_FAIL: BE1 单行节点：q/cst=一行·参数选取在行右侧·op 多行——实测 [P: (600.0, 600.0), S: (176.0, 44.0)] 槽=[P: (672.0, 604.0), S: (88.0, 18.0)] op=(263.0, 90.0)
+       EC_FAIL: 共 2
+---- M16 端口命中半径缩到字形以内 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE2': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE2 端口命中：字形外侧一半可点（半径 4.0）；超出=空白——link= rew={  } box=false
+       EC_FAIL: 共 1
+---- M17 Shift 加选变成单选 => CAUGHT
+   ec rc=0 fails=5 se=0 hit={'BE4': 1} | EC_FAIL: 共 4
+       EC_FAIL: BE3 框选/Shift 加选/点空白清选——sel=[]
+       EC_FAIL: BE4 Shift 多选/再点取消——sel=["func_21435_9"]
+       EC_FAIL: BE5 多选拖动（多次移动事件/语句节点整块/同吸附）——m1=(0.0, 0.0) m2=(0.0, 0.0) b+(40.0, 80.0) bk+(0.0, 0.0)
+---- M18 框选落定不选中 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE3': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE3 框选/Shift 加选/点空白清选——sel=[]
+       EC_FAIL: 共 1
+---- M19 多选拖动按相对位移（多次移动事件累积飞走） => CAUGHT
+   ec rc=0 fails=5 se=0 hit={'BE5': 1} | EC_FAIL: 共 4
+       EC_FAIL: BA6b 拖动成员=只动它自己、仍在语块里、外框包住成员（pos=(4236.0, 490.0) tg= moved=[] encloses=true）
+       EC_FAIL: BA11b 拖到空白=坐标吸附 40px 网格（pos=(5093.0, 1373.0)）
+       EC_FAIL: BE5 多选拖动（多次移动事件/语句节点整块/同吸附）——m1=(20.0, 40.0) m2=(60.0, 120.0) b+(150.0, 288.0) bk+(150.0, 288.0)
+---- M20 连线退回直角折线 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE7': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE7 钝角折线/偏好落盘/设置页勾选——bevel=false pts=4 prefs={  "ng_link_bevel": true}
+       EC_FAIL: 共 1
+---- M21 交叉点隧道不算交点 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE8': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE8 交叉点隧道——link=true 开=false 关无=true
+       EC_FAIL: 共 1
+---- M22 有向导标记的槽不再呼出向导 => CAUGHT
+   ec rc=0 fails=11 se=0 hit={'BE9a': 1, 'BE10': 1, 'BE15a': 1} | EC_FAIL: 共 7
+       EC_FAIL: BC4a 长目录槽单击=走向导（不应再开行内下拉）
+       EC_FAIL: BC4b q 槽单击应发出向导请求（实测 {  }）
+       EC_FAIL: BC4c 向导窗口未挂到编辑器
+---- M23 工具条按钮间隔归零 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE13': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE13 工具条隔开不分组（HFlowContainer 按钮 15 分组件 0 h_sep=0）
+       EC_FAIL: 共 1
+---- M24 语句检查器不建「＋/－否则如果」 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE12': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE12 语句检查器＋/－否则如果（btns=0）
+       EC_FAIL: 共 1
+---- M25 向导「或直接填写」兜底失效 => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE15': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE15 数据源向导（弹幕事件名选取/带入当前值/或直接填写）——pi=1 目录=25
+       EC_FAIL: 共 1
+---- M26 数据源目录恒空（弹幕事件名等又只能打字） => CAUGHT
+   ec rc=0 fails=2 se=0 hit={'BE15': 1} | EC_FAIL: 共 1
+       EC_FAIL: BE15 数据源向导（弹幕事件名选取/带入当前值/或直接填写）——pi=1 目录=0
+       EC_FAIL: 共 1
+SUMMARY total=27 caught=26 missed=1 aborted=0 final_mismatch=[]
+   M01 MISSED
+   M02 CAUGHT
+   M03 CAUGHT
+   M03b CAUGHT
+   M05 CAUGHT
+   M06 CAUGHT-但探针有脚本错误
+   M07 CAUGHT
+   M08 CAUGHT
+   M09 CAUGHT
+   M10 CAUGHT
+   M11 CAUGHT
+   M12 CAUGHT
+   M13 CAUGHT
+   M14 CAUGHT
+   M04 CAUGHT
+   M15 CAUGHT
+   M16 CAUGHT
+   M17 CAUGHT
+   M18 CAUGHT
+   M19 CAUGHT
+   M20 CAUGHT
+   M21 CAUGHT
+   M22 CAUGHT
+   M23 CAUGHT
+   M24 CAUGHT
+   M25 CAUGHT
+   M26 CAUGHT
+SANDBOX_REMOVED D:\Hyomumoene\game\th75\Tests\_tmp\m210_hist_sandbox.json
+FAILTEST_EXIT=0

@@ -1,0 +1,70 @@
+== m210 patch A ==
+flow_signature entity 槽 wizard:selector x19
+addons/thx_gamekit/core/flow/flow_signature.gd -> sha 854669b214c02454
+addons/thx_gamekit/core/flow/flow_graph.gd -> sha c1bd454b0a6c1e04
+== m210 patch C1 ==
+addons/thx_gamekit/core/flow/flow_graph.gd -> sha c50b579471279b00
+addons/thx_gamekit/editor/ui_v2/node_graph.gd -> sha 0eab28b9eda5dd74
+C1-fix node_graph.gd 嵌套成员不重复位移+set_nodes 直清集合 sha d7def91640ec11c6
+== m210 patch C2 ==
+node_graph.gd _gui_input -> sha a380792ba9863f32
+== m210 patch B2+C3 ==
+addons/thx_gamekit/core/flow/flow_graph.gd -> sha 90c5ef3f7a5daf60
+addons/thx_gamekit/editor/ui_v2/node_graph.gd -> sha 84a33f182858c4a6
+== m210 patch D ==
+addons/thx_gamekit/editor/ui_v2/node_graph.gd -> sha 3ffd3f660b30d11f
+addons/thx_gamekit/editor/danmaku_editor.gd -> sha eb1d53e76f1b3e09
+== m210 patch D 修正 ==
+lget 提示串补落行的收尾引号（补丁脚本漏写 → 解析错）+ 连线样式函数撞名改名 _ng_linestyle_* → sha b8f4e168ad742c27
+== m210 patch E1 ==
+node_graph.gd 按下次序修正（节点身子优先/端口归属/悬空框选/PORT_HIT 10）-> sha 434bbb189a9d59f8
+== m210 patch A 补 ==
+flow_graph.gd q 槽 wizard:query（补丁 A 漏加）-> sha c27c8a735ec72bf5
+== m210 patch E2 ==
+node_graph.gd 按下次序回归既有（本节点端口→自由时任何端口→抓线→空白框选/拖动）-> sha 49444f1463ef42d6
+== m210 patch E2 修 ==
+hfree 先于 hitn 声明的次序纠正+注释归位 -> sha 9cc3c0693851ab37
+== m210 patch F ==
+addons/thx_gamekit/core/flow/flow_graph.gd -> sha 2f5b4d9c75cc360a
+addons/thx_gamekit/core/flow/flow_script.gd -> sha fdf4127877054e2f
+addons/thx_gamekit/core/flow/flow_script_store.gd -> sha c21b2bcbae2a842d
+addons/thx_gamekit/editor/ui_v2/node_graph.gd -> sha 99f691fdcd8e4c13
+== m210 patch F（编辑器段）==
+addons/thx_gamekit/editor/danmaku_editor.gd -> sha d865977b7a8d4ff7
+== m210 patch F 修 ==
+flow_graph.gd 反编译 chain[0] 对 for/while 也建（原写法只对 if 建→越界）；compile 分叉点名改用 src_id -> sha 20785f03549f2ff9
+== m210 patch F 修2 ==
+flow_graph.gd 反编译：下钻到下一个连写如果时追加它的 {args, body} -> sha 9a1b65c17b779686
+== m210 patch G ==
+addons/thx_gamekit/core/danmaku/danmaku_expr.gd -> sha 8caa4da09adf42d0
+addons/thx_gamekit/core/danmaku/danmaku_event_data.gd -> sha 28b7427e20d83dfb
+addons/thx_gamekit/core/flow/level_state.gd -> sha e69429b5a04563b6
+addons/thx_gamekit/core/flow/chapter_flow.gd -> sha 9a1e567345c3823b
+addons/thx_gamekit/core/flow/flow_graph.gd -> sha e526194830ff7c71
+addons/thx_gamekit/editor/ui_v2/chapter_preview.gd -> sha 71e2ce80ad5fa09b
+addons/keshinozo/versus/battle_arena.gd -> sha 0742ccfdbb357bc5
+addons/thx_gamekit/editor/danmaku_editor.gd -> sha d4eb8a1fcabe9ec8
+== m210 patch G 补 ==
+danmaku_expr.gd _translate：12 个文档函数改写允许函数名与括号之间留空格（策划案书写习惯 rand ()/log (x,y)——此前这类写法静默不改写）x13 -> sha ba4c88ed14c31280
+== m210 patch E3 ==
+node_graph.gd 多选拖动位移口径（快照起算·语句节点相对位移·落定同吸附）-> sha f431e46751314349
+== m210 patch H ==
+flow_graph.gd out_shape/slot_shape/lget_shape 深度护栏（24）＋compile 点名接错形状的线＋shape_zh -> sha f29e2fb8ceb18974
+== m210 patch E4 ==
+node_graph.gd 按下次序回归既有优先级（普通节点身子先于压线；语句框让线）-> sha 4cadd9a5ba063b67
+== m210 patch I ==
+addons/thx_gamekit/core/flow/flow_signature.gd -> sha 5eb66a6e8c0f9ebb
+addons/thx_gamekit/core/flow/preset_triggers.gd -> sha 1372c7987301d74a
+addons/thx_gamekit/editor/ui_v2/flow_param_wizard.gd -> sha 54af237ee7d859fd
+addons/thx_gamekit/editor/danmaku_editor.gd -> sha 34cdbdc7dbdfcf39
+== m210 patch I 修 ==
+addons/thx_gamekit/core/flow/flow_signature.gd 去重复 wizard 键 x16 -> sha 681f306622a3fc0e
+== m210 patch I 修 ==
+addons/thx_gamekit/core/flow/preset_triggers.gd 去重复 wizard 键 x0 -> sha 1372c7987301d74a
+== m210 patch I 补 ==
+preset_triggers.gd 反馈触发器「事件」x2=列式 choices（12 项固定目录）-> sha e74cd2f90f2531d0
+== m210 失误测试补课 ==
+flow_mount_probe.gd I15a 按槽名定位（M01 MISSED：按声明类型挑槽） -> sha ae7af520d5484ea6
+== m210 patch J ==
+addons/thx_gamekit/editor/danmaku_editor.gd 连线样式缺省开启（钝角折线+交叉点隧道）-> sha e91ec2204e51097a
+addons/thx_gamekit/editor/ui_v2/node_graph.gd link_bevel/link_tunnel 缺省开启（与编辑器层同口径）-> sha 654544260265461e

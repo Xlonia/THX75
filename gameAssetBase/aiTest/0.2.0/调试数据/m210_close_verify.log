@@ -1,0 +1,20 @@
+m210 收尾验证汇总（由脚本从日志提取；退出码为运行时记录）
+[kit 新克隆 7793149 编辑器重建] EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  行数=17
+[独立副本 7793149 编辑器模式 --quit-after 200] EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=0  行数=63
+[th75 2e287d3 编辑器模式 --quit-after 200] EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=10（全部来自 addons/godot_ai_workbench/plugin.gd:92 退出清理·环境旧况）  行数=71
+[新克隆 kit_smoke] PASS 角色行读取（NameZH=晚汐） | PASS 官方事件装载（demo_youshio1=有） | PASS sub 槽位解析 | PASS .thx 往返（mod 覆盖层+1） | KIT_OK
+[新克隆 editor_smoke] PASS 编辑器实例化+事件装载（工作集 4 件） | PASS 片段页构建（工作集 3 片段） | PASS 试炼场出弹（25 弹在场） | PASS .thxe 保存（按模块归属分流：关卡包+同级 public.thxe） | PASS .thxe 完整性校验通过装载（关卡包） | PASS 片段+符卡随共用包恢复（片段 1 / 符卡 1） | PASS 篡改 .thxe 载荷 → 拒载（完整性校验） | PASS .thx 拓展包装载（签名可选） | PASS new_character 建档 | PASS 重复建档拒绝 | PASS import_csv_text upsert（2 行） | PASS 已存在行 upsert 覆盖 | PASS 测试后还原（晚汐在位/测试行清除） | EDT_OK
+[新克隆 entity_smoke] PASS setup 默认（ap=50 hp=[10, 20, 10]） | PASS 朝向拆分（facing=RIGHT / atk_facing=UP） | PASS 底座 take_hit=虚方法桩（返回false ap=50 不变） | PASS 插件覆盖契约（N掉AP=true S瘫痪=true 剥甲信号=true 免疫门=true） | PASS 杂兵 2px 场地钳制（pos=(2.0, 2.0)） | ENT_OK
+[新克隆 ext_smoke] FAIL Th75BulletHot 装载 | FAIL Th75MotionHot 装载 | FAIL Th75BulletHashCpp 装载 | FAIL Th75BulletSetup 装载 | PASS DanmakuExpr 常量求值（62.0） | EXT_FAIL 4
+  注：新克隆 ext_smoke 的 4 项装载失败＝克隆内无 C++ 扩展二进制（project_ext/ 是构建产物·不在 kit 仓）；th75 侧 EXT_OK：
+    PASS Th75BulletHot 装载
+    PASS Th75MotionHot 装载
+    PASS Th75BulletHashCpp 装载
+    PASS Th75BulletSetup 装载
+    PASS BulletHot 求值（sin(t)*60+2 @ t=3 → 10.467）
+    PASS DanmakuExpr 常量求值（62.0）
+    EXT_OK
+[推送后复跑 flow_script_probe] EXIT=0  FLOWSCRIPT_DONE fails=0
+[推送后复跑 flow_mount_probe] EXIT=0  FLOWMOUNT_DONE fails=0
+[推送后复跑 flow_runtime_probe] EXIT=0  FLOWRUNTIME_DONE fails=0
+[推送后复跑 editor_closure_probe] EXIT=0  EC_OK
