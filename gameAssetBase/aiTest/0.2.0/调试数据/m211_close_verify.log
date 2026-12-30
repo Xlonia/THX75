@@ -1,0 +1,20 @@
+m211 收尾验证汇总（由脚本从日志提取；退出码为运行时记录）
+[th75 5a001ee 编辑器模式 --quit-after 200] OK EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=10（其中非 godot_ai_workbench/plugin.gd:92 的 0） 行数=72 17s
+[独立副本 66d896d 编辑器模式 --quit-after 200] OK EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=0（其中非 godot_ai_workbench/plugin.gd:92 的 0） 行数=47 9s
+[新克隆] 第 1 次（整仓）rc=0 3s
+[新克隆] clone rc=0 head=66d896d（远端 origin/main 应=独立副本 HEAD）
+[kit 新克隆 66d896d 编辑器模式 --quit-after 200] OK EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=0（其中非 godot_ai_workbench/plugin.gd:92 的 0） 行数=18 9s
+[新克隆 kit_smoke] rc=0 PASS=4 FAIL=0 1s  KIT_OK
+[新克隆 editor_smoke] rc=0 PASS=13 FAIL=0 6s  EDT_OK
+[新克隆 entity_smoke] rc=0 PASS=5 FAIL=0 1s  ENT_OK
+[新克隆 ext_smoke] rc=1 PASS=1 FAIL=4 1s  EXT_FAIL 4
+    PASS/FAIL 明细: FAIL Th75BulletHot 装载 | FAIL Th75MotionHot 装载 | FAIL Th75BulletHashCpp 装载 | FAIL Th75BulletSetup 装载 | PASS DanmakuExpr 常量求值（62.0）
+[新克隆 flow_probe] rc=0 PASS=0 FAIL=0 1s  FLOW_OK（A 选择器 5 断言+B reflex+C inverse+D 往返）
+[推送后复跑 flow_script_probe] EXIT=0  FLOWSCRIPT_DONE fails=0
+[推送后复跑 flow_mount_probe] EXIT=0  FLOWMOUNT_DONE fails=0
+[推送后复跑 flow_runtime_probe] EXIT=0  FLOWRUNTIME_DONE fails=0
+[推送后复跑 editor_closure_probe] EXIT=0  EC_OK
+三仓= kit=66d896d th75=5a001ee 独立副本=66d896d
+CLOSE_VERIFY_DONE ed_th75=True ed_kit=True ed_fresh=True
+  注：新克隆 ext_smoke 的 4 项装载失败＝克隆内无 C++ 扩展二进制（project_ext/ 是构建产物·不在 kit 仓）；th75 侧回归 EXT_OK。th75 编辑器模式的 10 条 ERROR 全部来自第三方插件 addons/godot_ai_workbench/plugin.gd:92（退出清理·两个过期 UID）＝环境旧况；判定=exit 0·零 SCRIPT/Parse 错·零 ConfigFile 错。
+  过程：第一次运行被脚本自己的两处毛病打断——①ERROR 归类只看 ERROR 行本身（来源在其后的 GDScript backtrace 首帧）把 th75 误判 BAD；②新克隆三次 Connection reset / early EOF 后脚本在拷贝处抛异常、没跑到复跑。修正（按来源行归类；克隆=整仓×2→浅克隆×2→本地独立副本兜底；try 包住）后重跑=本记录。
