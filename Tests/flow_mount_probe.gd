@@ -506,10 +506,10 @@ func _run_all() -> void:
 		"I15b 数值形参=变量算式 life*2（残机 %d→实得 %s）" % [LevelState.lives, str(i15_b1[1])])
 	var i15_r1: Array = arena._flow_args_eval("damage", ["self", "rand()*100"], i14_ent, "script:t:starter", -1)
 	var i15_r2: Array = arena._flow_args_eval("damage", ["self", "rand()*100"], i14_ent, "script:t:starter", -1)
-	_ck(float(str(i15_r1[1])) > 0.0 and float(str(i15_r1[1])) <= 100.0 and float(str(i15_r2[1])) > 0.0,
+	_ck(float(str(i15_r1[1])) >= 0.0 and float(str(i15_r1[1])) < 100.0 and float(str(i15_r2[1])) >= 0.0,
 		"I15c 数值形参含 rand()：每次求值现取（%.3f / %.3f）" % [float(str(i15_r1[1])), float(str(i15_r2[1]))])
 	_ck(arena._flow_cond(i14_ent, "rand()<2", {}, -1) and not arena._flow_cond(i14_ent, "rand()<-1", {}, -1),
-		"I15d 流程条件里的 rand()：(0,1] 随机数参与比较")
+		"I15d 流程条件里的 rand()：[0,1) 随机数参与比较")
 	var i15_hv: Dictionary = arena._flow_vals(i14_ent, {}, -1)
 	var i15_hc: Dictionary = arena._ch_flow.chapter_ctx()
 	_ck(i15_hv.has("historyc") and i15_hv.has("historyt") and float(i15_hv.get("historyc", -1.0)) >= 0.0
@@ -517,6 +517,189 @@ func _run_all() -> void:
 		"I15e 历史记录进宿主语境：流程条件语境与弹幕语境都带 historyc/historyt（实得 %s/%s）" % [
 		str(i15_hv.get("historyc", "?")), str(i15_hv.get("historyt", "?"))])
 	_ck(not LevelState.history_persist, "I15f 探针不落盘玩家历史记录（history_persist=false）")
+	## I16【m211】clean(角色选择器, 弹幕选择器)：对所有满足角色选择器的发射者清除弹幕（留空=敌对一方）＋弹幕
+	##     选择器选取个体（留空=全部／radius 圆内／裸事件名）＋文本路径顶层逗号拆分＋旧写法兼容＋
+	##     reflex/revolt 的单形参（结构化路径落 arg）不再被静默丢弃
+	var i16_pl: BattleEntity = arena.player_leader
+	var i16_en: BattleEntity = arena.enemy_leader
+	if i16_pl == null or i16_en == null:
+		_fail("I16 拿不到自机/敌方领队")
+	else:
+		var i16_saved: Array = arena.bullets
+		var i16_p0 := i16_pl.position
+		var i16_e0 := i16_en.position
+		var i16_cr := i16_en.clear_radius
+		var i16_cf := i16_en.clear_frames
+		i16_pl.position = Vector2(100, 300)
+		i16_en.position = Vector2(300, 300)
+		i16_en.clear_radius = 0.0
+		i16_en.clear_frames = 0
+		var i16_in := func(b16: Bullet) -> String:
+			return "在" if arena.bullets.has(b16) else "清"
+		var i16_run := func(args: Array) -> Dictionary:
+			var ra := {}
+			arena._flow_run_leaf({"op": "clean", "args": args}, i16_en, "script:t:starter", {"run": ra}, {}, -1)
+			return ra
+		## a. 角色选择器=player → 只清自机发的弹；执行者（敌方领队）自己发的三颗不动
+		var i16_d: Dictionary = _i16_fill(i16_pl, i16_en)
+		var i16_e1: Bullet = i16_d["e1"]
+		var i16_e2: Bullet = i16_d["e2"]
+		var i16_e3: Bullet = i16_d["e3"]
+		var i16_p1: Bullet = i16_d["p1"]
+		var i16_p2: Bullet = i16_d["p2"]
+		var i16_ra: Dictionary = i16_run.call(["player", ""])
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p2) == "清" and i16_in.call(i16_e1) == "在" and i16_in.call(i16_e2) == "在"
+			and i16_in.call(i16_e3) == "在" and int(i16_ra.get("clean_n", -1)) == 2,
+			"I16a clean(player, 留空)=清除自机发的全部弹 2 颗、执行者自己发的 3 颗不动（自机弹 %s%s／敌弹 %s%s%s·clean_n=%s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p2), i16_in.call(i16_e1), i16_in.call(i16_e2), i16_in.call(i16_e3), str(i16_ra.get("clean_n", "?"))])
+		## b. 角色选择器=self → 清执行者自己的弹（同侧弹也照清——归属由选择器定，不看阵营）
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_e2 = i16_d["e2"]
+		i16_e3 = i16_d["e3"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		i16_ra = i16_run.call(["self", ""])
+		_ck(i16_in.call(i16_e1) == "清" and i16_in.call(i16_e2) == "清" and i16_in.call(i16_e3) == "清" and i16_in.call(i16_p1) == "在"
+			and i16_in.call(i16_p2) == "在" and int(i16_ra.get("clean_n", -1)) == 3,
+			"I16b clean(self, 留空)=清除执行者自己的全部弹 3 颗、自机弹不动（敌弹 %s%s%s·自机弹 %s%s·clean_n=%s）" % [
+			i16_in.call(i16_e1), i16_in.call(i16_e2), i16_in.call(i16_e3), i16_in.call(i16_p1), i16_in.call(i16_p2), str(i16_ra.get("clean_n", "?"))])
+		## c. 角色选择器留空=敌对一方＋弹幕选择器 radius(60)=执行者周围圆内
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_e2 = i16_d["e2"]
+		i16_e3 = i16_d["e3"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		i16_ra = i16_run.call(["", "radius(60)"])
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p2) == "在" and i16_in.call(i16_e1) == "在" and i16_in.call(i16_e2) == "在"
+			and i16_in.call(i16_e3) == "在" and int(i16_ra.get("clean_n", -1)) == 1,
+			"I16c clean(留空, radius(60))=敌对一方的弹里执行者周围 60px 内的清 1 颗（自机弹 %s%s／敌弹 %s%s%s·clean_n=%s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p2), i16_in.call(i16_e1), i16_in.call(i16_e2), i16_in.call(i16_e3), str(i16_ra.get("clean_n", "?"))])
+		## d. 两槽都留空=敌对一方的全部弹（一次性清除）
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		i16_ra = i16_run.call(["", ""])
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p2) == "清" and i16_in.call(i16_e1) == "在" and int(i16_ra.get("clean_n", -1)) == 2,
+			"I16d clean()（结构化·两槽留空）=清除敌对一方的全部弹 2 颗、自己的不动（自机弹 %s%s／敌弹 %s·clean_n=%s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p2), i16_in.call(i16_e1), str(i16_ra.get("clean_n", "?"))])
+		## e. 裸事件名（向导「弹幕事件」选出来的写法）=只选该事件的弹
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e3 = i16_d["e3"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		i16_ra = i16_run.call(["", "demo_aimed"])
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p2) == "在" and i16_in.call(i16_e3) == "在" and int(i16_ra.get("clean_n", -1)) == 1,
+			"I16e 弹幕选择器=裸事件名 → 敌对一方里只清该事件的弹（自机 demo_aimed %s／自机 demo_ring %s／敌方 demo_aimed %s·clean_n=%s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p2), i16_in.call(i16_e3), str(i16_ra.get("clean_n", "?"))])
+		## f. 文本路径（只有 params 整串）：按顶层逗号拆两个形参——带括号的选择器里的逗号不拆
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_e2 = i16_d["e2"]
+		i16_e3 = i16_d["e3"]
+		i16_p1 = i16_d["p1"]
+		var i16_rb := {}
+		arena._exec_flow_step(i16_en, {"op": "clean", "arg": "", "params": "self,radius(60)"}, i16_rb)
+		_ck(i16_in.call(i16_e1) == "清" and i16_in.call(i16_e2) == "清" and i16_in.call(i16_e3) == "在" and i16_in.call(i16_p1) == "在"
+			and int(i16_rb.get("clean_n", -1)) == 2,
+			"I16f 文本路径 clean(self,radius(60))=自己的弹 60px 内清 2 颗、远处那颗与自机弹不动（敌弹 %s%s%s·自机弹 %s·clean_n=%s）" % [
+			i16_in.call(i16_e1), i16_in.call(i16_e2), i16_in.call(i16_e3), i16_in.call(i16_p1), str(i16_rb.get("clean_n", "?"))])
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_e3 = i16_d["e3"]
+		i16_p1 = i16_d["p1"]
+		i16_rb = {}
+		arena._exec_flow_step(i16_en, {"op": "clean", "arg": "", "params": "self,bandx(-500,500)"}, i16_rb)
+		_ck(i16_in.call(i16_e1) == "清" and i16_in.call(i16_e3) == "清" and i16_in.call(i16_p1) == "在" and int(i16_rb.get("clean_n", -1)) == 3,
+			"I16g 文本路径 clean(self,bandx(-500,500))=括号里的逗号不拆形参：自己的 3 颗全清、自机弹不动（敌弹 %s%s·自机弹 %s·clean_n=%s）" % [
+			i16_in.call(i16_e1), i16_in.call(i16_e3), i16_in.call(i16_p1), str(i16_rb.get("clean_n", "?"))])
+		var i16_ca_ok: bool = arena._clean_args({"op": "clean", "arg": "", "params": "self,radius(60)"}) == ["self", "radius(60)"] \
+			and arena._clean_args({"op": "clean", "arg": "", "params": "self，radius(60)"}) == ["self", "radius(60)"] \
+			and arena._clean_args({"op": "clean", "arg": "", "params": "sel:shape=circle,r=60"}).size() == 1 \
+			and arena._clean_args({"op": "clean", "arg": "", "params": ""}).is_empty() \
+			and arena._clean_args({"op": "clean", "arg": "inspellrange", "params": "", "argc": 1, "argv": ["inspellrange"]}) == ["inspellrange"] \
+			and arena._clean_args({"op": "clean", "arg": "", "params": "radius(60)", "argc": 2, "argv": ["", "radius(60)"]}) == ["", "radius(60)"]
+		_ck(i16_ca_ok, "I16h _clean_args：文本路径顶层逗号拆分（全角逗号同·旧式 sel: 整串不拆·空串=[]）／结构化路径取 argv")
+		## i. 旧文本步骤 clean|inspellrange（无 argc）=注册图形范围/档位半径的消弹圆：清执行者周围的敌对弹，同侧的不动
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		arena._exec_flow_step(i16_en, {"op": "clean", "arg": "", "params": "inspellrange"}, {"r": 80.0})
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p2) == "在" and i16_in.call(i16_e1) == "在",
+			"I16i 旧写法 inspellrange（文本步骤）照旧=执行者周围 80px 的敌对弹清、同侧弹与远处弹不动（自机弹 %s%s／敌弹 %s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p2), i16_in.call(i16_e1)])
+		## j. 旧图单形参（argc=1，值=radius(100)）→ 旧路径且半径生效：30px 与 80px 的敌对弹清（档位缺省 50 清不到 80px）、150px 的不动
+		i16_en.clear_radius = 0.0
+		i16_en.clear_frames = 0
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		var i16_p3 := _i16_add(i16_pl, "demo_ring", Vector2(380, 300))
+		arena._exec_flow_step(i16_en, {"op": "clean", "arg": "radius(100)", "params": "", "argc": 1, "argv": ["radius(100)"]}, {})
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p3) == "清" and i16_in.call(i16_p2) == "在" and i16_in.call(i16_e1) == "在",
+			"I16j 旧图单形参 radius(100)（argc=1）走旧路径且半径生效：30px/80px 的敌对弹清、150px 的不动、同侧弹不动（自机弹 %s%s%s／敌弹 %s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p3), i16_in.call(i16_p2), i16_in.call(i16_e1)])
+		i16_en.clear_radius = 0.0
+		i16_en.clear_frames = 0
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		i16_p3 = _i16_add(i16_pl, "demo_ring", Vector2(380, 300))
+		arena._exec_flow_step(i16_en, {"op": "clean", "arg": "", "params": "radius(100)"}, {})
+		_ck(i16_in.call(i16_p1) == "清" and i16_in.call(i16_p3) == "清" and i16_in.call(i16_p2) == "在" and i16_in.call(i16_e1) == "在",
+			"I16k 文本路径单形参旧值 radius(100)=旧路径且半径生效（自机弹 %s%s%s／敌弹 %s）" % [
+			i16_in.call(i16_p1), i16_in.call(i16_p3), i16_in.call(i16_p2), i16_in.call(i16_e1)])
+		## l. 旧文本 clean(inspellrange) 读入节点图再编译=两形参 [inspellrange, 空] → 仍走旧路径（不是"角色选择器=inspellrange"的新写法）
+		i16_en.clear_radius = 0.0
+		i16_en.clear_frames = 0
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_e1 = i16_d["e1"]
+		i16_p2 = i16_d["p2"]
+		arena._exec_flow_step(i16_en, {"op": "clean", "arg": "inspellrange", "params": "", "argc": 2, "argv": ["inspellrange", ""]}, {"r": 200.0})
+		_ck(i16_in.call(i16_p2) == "清" and i16_in.call(i16_e1) == "在",
+			"I16l 两形参 [inspellrange, 空]（旧文本读入）=旧路径：200px 内敌对弹清、同侧弹不动（自机弹 %s／敌弹 %s）" % [
+			i16_in.call(i16_p2), i16_in.call(i16_e1)])
+		i16_en.clear_radius = 0.0
+		i16_en.clear_frames = 0
+		## m. reflex(radius(40)) 结构化路径：弹幕选择器落 arg——只有圆内的敌对弹被反射（此前=全场）
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		var i16_d5 := i16_p1.cur_dir() ## 反射的可观测量=方向取反（frozen_ok 在 setup 时就可能为真——目标锁弹，不能当判据）
+		var i16_d6 := i16_p2.cur_dir()
+		arena._exec_flow_step(i16_en, {"op": "reflex", "arg": "radius(40)", "params": "", "argc": 1, "argv": ["radius(40)"]}, {})
+		_ck(i16_d5.length() > 0.5 and i16_d6.length() > 0.5 and i16_p1.cur_dir().dot(i16_d5) < -0.5 and i16_p2.cur_dir().dot(i16_d6) > 0.5,
+			"I16m reflex(radius(40)) 结构化路径：30px 的敌对弹方向取反、150px 的不动（取反点积 %.2f／不动点积 %.2f）" % [
+			i16_p1.cur_dir().dot(i16_d5), i16_p2.cur_dir().dot(i16_d6)])
+		## n. 弹幕选择器=裸事件名（reflex）=只反射该事件的敌对弹
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		i16_d5 = i16_p1.cur_dir()
+		i16_d6 = i16_p2.cur_dir()
+		arena._exec_flow_step(i16_en, {"op": "reflex", "arg": "demo_aimed", "params": "", "argc": 1, "argv": ["demo_aimed"]}, {})
+		_ck(i16_d5.length() > 0.5 and i16_d6.length() > 0.5 and i16_p1.cur_dir().dot(i16_d5) < -0.5 and i16_p2.cur_dir().dot(i16_d6) > 0.5,
+			"I16n reflex(demo_aimed) 裸事件名：只反射该事件的敌对弹（取反点积 %.2f／不动点积 %.2f）" % [
+			i16_p1.cur_dir().dot(i16_d5), i16_p2.cur_dir().dot(i16_d6)])
+		## o. revolt(player) 结构化路径：目标定位器落 arg——策反后的弹转向自机（此前被静默丢弃=敌侧随机）
+		i16_d = _i16_fill(i16_pl, i16_en)
+		i16_p1 = i16_d["p1"]
+		i16_p2 = i16_d["p2"]
+		arena._exec_flow_step(i16_en, {"op": "revolt", "arg": "player", "params": "", "argc": 1, "argv": ["player"]}, {})
+		_ck(i16_p1.source_side == i16_en.side and i16_p2.source_side == i16_en.side
+			and i16_p1._shared_target == i16_pl and i16_p2._shared_target == i16_pl,
+			"I16o revolt(player) 结构化路径：敌对弹归属改到执行者阵营且锁定目标=自机（归属 %d/%d·目标 %s/%s）" % [
+			i16_p1.source_side, i16_p2.source_side, str(i16_p1._shared_target == i16_pl), str(i16_p2._shared_target == i16_pl)])
+		arena.bullets = i16_saved
+		i16_pl.position = i16_p0
+		i16_en.position = i16_e0
+		i16_en.clear_radius = i16_cr
+		i16_en.clear_frames = i16_cf
 ## I12f【m207】文本路径 display 四形参：解除条件落 meta
 	arena._chapter_op("display((200，100，0),脚本文字,os-simsun,1==1)", "", "script:t:starter") ## 位置内=全角逗号（策划案书写；半角逗号是形参分隔符）
 	var l12f: Label = arena._level_labels.get("200.0,100.0,0")
@@ -533,6 +716,30 @@ func _run_all() -> void:
 	LevelState.start_lives = 0
 	LevelState.reset()
 	arena._ch_flow.level_scripts = []
+
+## 【m211·I16】布弹：执行者（敌方领队·300,300）发 3 颗（e1 320/e2 280 demo_ring·e3 500 demo_aimed）
+## ＋自机发 2 颗（p1 330 demo_aimed／p2 450 demo_ring）；返回名字→弹（arena.bullets 整体替换）
+func _i16_fill(pl: BattleEntity, en: BattleEntity) -> Dictionary:
+	arena.bullets = []
+	var d := {}
+	var mk := func(src: BattleEntity, evn: String, at: Vector2) -> Bullet:
+		var b := Bullet.new()
+		b.setup(GameGlobals.get_event(evn), at, src.side, src, arena)
+		arena.bullets.append(b)
+		return b
+	d["e1"] = mk.call(en, "demo_ring", Vector2(320, 300))
+	d["e2"] = mk.call(en, "demo_ring", Vector2(280, 300))
+	d["e3"] = mk.call(en, "demo_aimed", Vector2(500, 300))
+	d["p1"] = mk.call(pl, "demo_aimed", Vector2(330, 300))
+	d["p2"] = mk.call(pl, "demo_ring", Vector2(450, 300))
+	return d
+
+## 【m211·I16】往现有布弹里追加一颗
+func _i16_add(src: BattleEntity, evn: String, at: Vector2) -> Bullet:
+	var b := Bullet.new()
+	b.setup(GameGlobals.get_event(evn), at, src.side, src, arena)
+	arena.bullets.append(b)
+	return b
 
 func hud_has(lab: Label) -> bool:
 	return lab != null and lab.is_inside_tree() and arena.hud != null and lab.get_parent() == arena.hud

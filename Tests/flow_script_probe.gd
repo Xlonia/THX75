@@ -1005,16 +1005,16 @@ func _ready() -> void:
 	_chk(t16_dyn_n >= 16 and t16_dyn_bad == "" and t16_named_ok and t16_fb_ok,
 		"FS16m 数据源向导：弹幕事件/弹幕选择/片段名 %d 处=dyn:events/clips；符卡名/操作名/规则 tag/循环遍历=向导；反馈触发器事件=12 项列式选取（异常：%s）" % [t16_dyn_n, t16_dyn_bad])
 	## ===== FS17【m210·作者 20261226】rand() 弹幕表达式／historyc·historyt（章节数据·玩家历史记录）=====
-	## FS17a rand() 改写（策划案：从 (0,1] 的一个随机数）；同族随机函数与无关写法不动
-	var t17_tr_ok: bool = DanmakuExpr._translate("rand()") == "(1.0-randf())" \
-		and DanmakuExpr._translate("1+2*rand()") == "1+2*(1.0-randf())" \
-		and DanmakuExpr._translate(" rand ( ) ").strip_edges() == "(1.0-randf())" \
+	## FS17a rand() 改写（策划案 L281：从 [0,1) 的一个随机数——m211 作者换回 Godot 正常实现）；同族随机函数与无关写法不动
+	var t17_tr_ok: bool = DanmakuExpr._translate("rand()") == "(randf())" \
+	and DanmakuExpr._translate("1+2*rand()") == "1+2*(randf())" \
+	and DanmakuExpr._translate(" rand ( ) ").strip_edges() == "(randf())" \
 		and DanmakuExpr._translate("randf_range(1,2)") == "randf_range(1,2)" \
 		and DanmakuExpr._translate("xrand()") == "xrand()" and DanmakuExpr._translate("randomp") == "randomp" \
 		and DanmakuExpr._translate("log (2,8)") == "(log(8)/log(2))" and DanmakuExpr._translate("ave (1,2)") == "(1+2)/2" \
 		and DanmakuExpr._translate("gettarget (x)") == "target_x" ## 策划案书写习惯=函数名与括号间留空格
-	_chk(t17_tr_ok, "FS17a rand()→(1.0-randf()) 词边界改写；randf_range/无关标识符不动；函数名后留空格（rand ()/log (x,y)）照样改写")
-	## FS17b 含随机数的表达式不做常量折叠：每次求值现取，落在 (0,1]
+	_chk(t17_tr_ok, "FS17a rand()→randf() 词边界改写；randf_range/无关标识符不动；函数名后留空格（rand ()/log (x,y)）照样改写")
+	## FS17b 含随机数的表达式不做常量折叠：每次求值现取，落在 [0,1)
 	var t17_ex := DanmakuExpr.new()
 	var t17_c_ok: bool = t17_ex.compile("rand()", PackedStringArray()) and not t17_ex.is_constant()
 	var t17_vals: Array = []
@@ -1023,16 +1023,16 @@ func _ready() -> void:
 	var t17_all_in: bool = true
 	var t17_distinct := {}
 	for t17_v in t17_vals:
-		if float(t17_v) <= 0.0 or float(t17_v) > 1.0:
+		if float(t17_v) < 0.0 or float(t17_v) >= 1.0:
 			t17_all_in = false
 		t17_distinct[float(t17_v)] = true
 	var t17_ex2 := DanmakuExpr.new()
 	t17_ex2.compile("1+1", PackedStringArray())
 	_chk(t17_c_ok and t17_all_in and t17_distinct.size() > 100 and t17_ex2.is_constant() and is_equal_approx(t17_ex2.const_value(), 2.0),
-		"FS17b rand() 编译成立·非常量（200 次求值 %d 个不同值·全在 (0,1]）；真常量照常折叠" % t17_distinct.size())
+		"FS17b rand() 编译成立·非常量（200 次求值 %d 个不同值·全在 [0,1)）；真常量照常折叠" % t17_distinct.size())
 	var t17_ex3 := DanmakuExpr.new()
 	var t17_mix_ok: bool = t17_ex3.compile("rand()*10+t", PackedStringArray(["t"])) and not t17_ex3.is_constant() \
-		and t17_ex3.eval_num({"t": 5.0}) > 5.0 and t17_ex3.eval_num({"t": 5.0}) <= 15.0
+		and t17_ex3.eval_num({"t": 5.0}) >= 5.0 and t17_ex3.eval_num({"t": 5.0}) < 15.0
 	_chk(t17_mix_ok, "FS17c rand() 与变量混用：求值随随机数变化")
 	## FS17d 事件参数字段（speed 等）直接写 rand()：编译通过、非常量
 	var t17_ev := DanmakuEventData.new()
@@ -1139,5 +1139,88 @@ func _ready() -> void:
 	LevelState.history_visits_reset()
 	_chk(not LevelState.history_persist and LevelState.history_view("c1") == {"historyc": 0.0, "historyt": 0.0},
 		"FS17k 收尾：历史记录状态复原（不落盘·空记录——探针不碰玩家真实记录）")
+	## ===== FS18【m211·作者 20261228】clean=两个选择器／历史记录只在真实对局记账／阈值条件与随机数的说明入文档 =====
+	var t18_sig: Array = FlowSignature.params_of("clean")
+	var t18_s0: Dictionary = t18_sig[0] if t18_sig.size() > 0 else {}
+	var t18_s1: Dictionary = t18_sig[1] if t18_sig.size() > 1 else {}
+	_chk(t18_sig.size() == 2 and str(t18_s0.get("name", "")) == "角色选择器" and str(t18_s0.get("type", "")) == "entity" \
+		and str(t18_s0.get("wizard", "")) == "selector" and bool(t18_s0.get("opt", false)) and str(t18_s0.get("dflt", "x")) == "" \
+		and str(t18_s1.get("name", "")) == "弹幕选择器" and str(t18_s1.get("type", "")) == "danmaku_sel" \
+		and str(t18_s1.get("wizard", "")) == "dyn:events" and bool(t18_s1.get("opt", false)),
+		"FS18a clean 签名=两个选择器：角色选择器（entity·选择器向导·留空=敌对一方）＋弹幕选择器（danmaku_sel·数据源向导 events·留空=全部）——实得 %s" % str(t18_sig))
+	var t18_fp: Array = FlowGraph.func_params("clean")
+	var t18_txt := FlowSignature.text_of("clean", ["enemies", "radius(120)"])
+	var t18_txt2 := FlowSignature.text_of("clean", ["", ""])
+	_chk(t18_fp.size() == 3 and str((t18_fp[1] as Dictionary).get("dtype", "")) == "list" and str((t18_fp[2] as Dictionary).get("dtype", "")) == "list" \
+		and str((t18_fp[2] as Dictionary).get("wizard", "")) == "dyn:events" and t18_txt == "clean(enemies,radius(120))" and t18_txt2 == "clean()",
+		"FS18b 节点槽=接续＋两形参（都是列表口·弹幕选择器带数据源向导）；文本 clean(enemies,radius(120))·全留空=clean()（实得 %s／%s）" % [t18_txt, t18_txt2])
+	var t18_old := FlowScript.make("t18_old", "statictick", {}, [{"op": "clean", "args": ["inspellrange"]}])
+	var t18_old_back: Dictionary = FlowGraph.compile(FlowGraph.nodes_from_script(t18_old), "t18old")
+	var t18_old_ops: Array = (t18_old_back.get("script") as FlowScript).ops if t18_old_back.get("script") is FlowScript else []
+	var t18_old_ok := t18_old_ops.size() == 1 and str(t18_old_ops[0].get("op", "")) == "clean" \
+		and (t18_old_ops[0].get("args", []) as Array).size() == 2 \
+		and str((t18_old_ops[0]["args"] as Array)[0]) == "inspellrange" and str((t18_old_ops[0]["args"] as Array)[1]) == ""
+	_chk(t18_old_ok,
+		"FS18c 旧文本 clean(inspellrange) 读入节点图再编译：旧值留在角色选择器位、弹幕选择器空（宿主据此走旧写法路径）——实得 %s" % str(t18_old_ops))
+	var t18_ha := LevelState.history_allowed("versus", false, "") and not LevelState.history_allowed("versus", true, "") \
+		and not LevelState.history_allowed("preview", false, "") and not LevelState.history_allowed("editor", false, "") \
+		and not LevelState.history_allowed("versus", false, "D:/x/demo.thxp") and not LevelState.history_allowed("versus", false, "D:/x/public.thxe") \
+		and not LevelState.history_allowed("versus", false, "D:/x/anything")
+	_chk(t18_ha,
+		"FS18d history_allowed：决斗·非无头·本进程没直接打开过包=记；无头／预览／编辑器模式／opened_package 非空=不记（哪些打开算「包」由编辑器 _mark_package_opened 定——见编辑器探针 BE16）")
+	var t18_zh := PresetTriggers.zh_of("g_threshold") + PresetTriggers.zh_of("l_threshold")
+	var t18_doc := FlowSignature.doc_of("clean")
+	var t18_fs_path := THXKit.kpath("res://addons/thx_gamekit/core/kit.gd").get_base_dir().path_join("../../../docs/FLOW-SYNTAX.md").simplify_path() ## 内核根下的 docs（kpath 只映射 addons/thx_gamekit/ 前缀）
+	var t18_fs_txt := ""
+	if FileAccess.file_exists(t18_fs_path):
+		t18_fs_txt = FileAccess.get_file_as_string(t18_fs_path)
+	var t18_e1 := t18_zh.contains("rand()") and t18_zh.contains("由假变真")
+	var t18_e2 := str(t18_doc.get("zh", "")).contains("角色选择器") and str(t18_doc.get("zh", "")).contains("弹幕选择器") and str(t18_doc.get("src", "")) == "新二 L1353"
+	var t18_e3 := t18_fs_txt.contains("随机数与阈值触发") and t18_fs_txt.contains("randf()")
+	_chk(t18_e1 and t18_e2 and t18_e3,
+		"FS18e 阈值条件＋随机数的上升沿说明进了预设文档（全局/关卡阈值）与 FLOW-SYNTAX.md；clean 说明=两个选择器（新二 L1353）（预设 %s·clean %s·文档 %s len=%d path=%s）" % [
+		str(t18_e1), str(t18_e2), str(t18_e3), t18_fs_txt.length(), t18_fs_path])
+	var t18_sa: bool = EntityOps.split_args("self,radius(60)") == ["self", "radius(60)"] \
+		and EntityOps.split_args("player,bandx(-500,500)") == ["player", "bandx(-500,500)"] \
+		and EntityOps.split_args("self，radius(60)") == ["self", "radius(60)"] \
+		and EntityOps.split_args("a,\"x,y\",b") == ["a", "\"x,y\"", "b"] \
+		and EntityOps.split_args("iterate(hp>10,1),") == ["iterate(hp>10,1)", ""]
+	_chk(t18_sa, "FS18f EntityOps.split_args 文本形参拆分：括号/引号内逗号不拆·全角逗号顶层=分隔·尾逗号留空位")
+	var t18_mig: Array = FlowGraph.func_params("clean", {"范围": "inspellrange"})
+	var t18_mig2: Array = FlowGraph.func_params("clean", {"角色选择器": "player", "范围": "radius(60)", "弹幕选择器": "older(30)"})
+	var t18_mig_ok := t18_mig.size() == 3 and str((t18_mig[1] as Dictionary).get("name", "")) == "角色选择器" \
+		and str((t18_mig[1] as Dictionary).get("value", "")) == "inspellrange" and str((t18_mig[2] as Dictionary).get("value", "x")) == "" \
+		and str((t18_mig2[1] as Dictionary).get("value", "")) == "player" and str((t18_mig2[2] as Dictionary).get("value", "")) == "older(30)"
+	_chk(t18_mig_ok,
+		"FS18g 旧节点「范围」槽的值在重建槽位时挪到角色选择器位（不静默变成两槽留空）；新名已有值时以新名为准（实得 %s／%s）" % [str(t18_mig), str(t18_mig2)])
+	var t18_nd: Dictionary = FlowGraph.make_node("func", Vector2.ZERO, "t18n")
+	FlowGraph.set_op(t18_nd, "clean")
+	var t18_nd_args: Array = []
+	if (t18_nd.get("params", []) as Array).size() == 3:
+		var t18_ps: Array = t18_nd["params"]
+		t18_nd_args = t18_ps.slice(1) ## 两槽缺省留空
+	var t18_bl_sc := FlowScript.make("t18bl", "statictick", {}, [{"op": "clean", "args": ["", ""]}])
+	var t18_blank: Dictionary = FlowGraph.compile(FlowGraph.nodes_from_script(t18_bl_sc), "t18bl")
+	var t18_blank_ops: Array = (t18_blank.get("script") as FlowScript).ops if t18_blank.get("script") is FlowScript else []
+	var t18_blank_args: Array = t18_blank_ops[0].get("args", []) if t18_blank_ops.size() == 1 else ["?"]
+	var t18_blank_ok: bool = t18_blank_ops.size() == 1 and str(t18_blank_args[0]) == "" and t18_blank_args.size() <= 2 \
+		and (t18_blank_args.size() < 2 or str(t18_blank_args[1]) == "")
+	_chk(t18_nd_args.size() == 2 and str((t18_nd_args[0] as Dictionary).get("value", "x")) == "" and str((t18_nd_args[1] as Dictionary).get("value", "x")) == ""
+		and t18_blank_ok and (t18_blank.get("errors", PackedStringArray()) as PackedStringArray).is_empty(),
+		"FS18h 新建的 clean 节点两槽缺省留空、编译不报错且形参全空（宿主按「留空=敌对一方＋全部」消费）——实得 %s" % str(t18_blank_ops))
+	_chk(t18_fs_txt.contains("clean＝两个选择器") and t18_fs_txt.contains("留空=敌对一方"),
+		"FS18i FLOW-SYNTAX.md 有 clean 两个选择器一节（含留空口径与旧写法说明）")
+	var t18_wz_ok := str((FlowSignature.params_of("setloot")[1] as Dictionary).get("wizard", "")) == "dyn:loot" \
+		and str((FlowSignature.params_of("droploot")[1] as Dictionary).get("wizard", "")) == "dyn:loot" \
+		and str((FlowSignature.params_of("display")[2] as Dictionary).get("wizard", "")) == "dyn:fonts" \
+		and str((FlowSignature.params_of("effect")[0] as Dictionary).get("wizard", "")) == "dyn:images" \
+		and str((FlowSignature.params_of("image")[0] as Dictionary).get("wizard", "")) == "dyn:images" \
+		and str((FlowSignature.params_of("dialog")[0] as Dictionary).get("wizard", "")) == "dyn:thx_dialog" \
+		and str((FlowGraph.func_params("display")[3] as Dictionary).get("wizard", "")) == "dyn:fonts" ## 槽元数据随签名透传
+	_chk(t18_wz_ok, "FS18j 资源类槽接数据源向导：战利品表×2=dyn:loot·display 字体=dyn:fonts·effect/image 图像资源=dyn:images·dialog 对话文件=dyn:thx_dialog")
+	var t18_sl: Dictionary = FlowSignature.params_of("setloot")[2]
+	var t18_sr: Dictionary = FlowSignature.params_of("setresource")[1]
+	_chk((t18_sl.get("choices", []) as Array) == ["pp", "spell"] and (t18_sl.get("choices", []) as Array) == (t18_sr.get("choices", []) as Array),
+		"FS18k setloot 资源名称=与 setresource 同一份资源目录下拉（pp／spell）——实得 %s" % str(t18_sl.get("choices", "?")))
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)

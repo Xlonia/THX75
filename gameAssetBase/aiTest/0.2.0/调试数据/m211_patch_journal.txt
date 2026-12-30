@@ -1,0 +1,27 @@
+== m211 patch A 续（A2：直接打开包不记历史 + 探针同步；补丁 A 首跑已落 4 文件：danmaku_expr.gd rand()→(randf())／danmaku_editor.gd 校验提示语／preset_triggers.gd 阈值说明／docs/FLOW-SYNTAX.md 第七节） ==
+Tests/flow_mount_probe.gd -> sha 083825b853a6c091
+== m211 patch B（工具条竖杠分组·恢复原间距） ==
+addons/thx_gamekit/editor/danmaku_editor.gd -> sha f9782a1c8fd21d2e
+Tests/editor_closure_probe.gd -> sha d63f4a0f1d5751d6
+== m211 事故修复 ==
+danmaku_editor.gd 补回被行级替换助手吞掉的两个函数头（_load_package/_ng_add）＋去掉循环 7 行多余的 '<' -> sha 719001bc7baa5065
+editor_closure_probe.gd BE13 段修复（残留 '<' ×3 ＋ if 体缩进）-> sha 17f698302bc26535
+editor_closure_probe.gd BE13 for 体三行缩进修复 -> sha 4d8ddcd0f4f3b68f
+danmaku_editor.gd 工具条内层 for 体 7 行缩进修复（3 tab）-> sha f4f574ca589e330b
+== m211 I16 整段重写（留空=敌对一方／文本路径拆分／旧写法三形／revolt 目标）＋_i16_fill -> sha 1b39c1acca114408
+
+== m211 补丁 journal 封账（）：脚本化补丁只到上面为止；clean 两选择器／资源数据源向导二批／探针 FS18·I16·BE16 及其后的修正全部用逐处精确编辑（Edit 工具）落盘，不再逐条记 journal ==
+   每次编辑后核对该文件 git diff；提交前跑 diff 体检（m211_diffcheck.py：逐文件列出全部被删行，逐条确认是本批有意改动）与 --check-only 解析检查。
+   kit 提交终态 66d896d 的文件级 sha256（前 16 位）：
+   6d2fa6e72136dd24  addons/keshinozo/game_globals.gd
+   008fcb06b796452b  addons/keshinozo/versus/battle_arena.gd
+   10cbb1c4a7aa5e30  addons/thx_gamekit/core/content_fs.gd
+   c10f1f04c4351e10  addons/thx_gamekit/core/danmaku/danmaku_expr.gd
+   1f59bb222bae6c85  addons/thx_gamekit/core/flow/entity_ops.gd
+   500e6b0d08b46306  addons/thx_gamekit/core/flow/flow_graph.gd
+   fa4418082c5010b1  addons/thx_gamekit/core/flow/flow_signature.gd
+   1db36e22d885fc47  addons/thx_gamekit/core/flow/level_state.gd
+   97e4c0591973eec0  addons/thx_gamekit/core/flow/preset_triggers.gd
+   d52ceb6a0e805073  addons/thx_gamekit/editor/danmaku_editor.gd
+   6f7b49bfc2607659  addons/thx_gamekit/editor/ui_v2/flow_param_wizard.gd
+   6302e6f0b21ff0fa  docs/FLOW-SYNTAX.md

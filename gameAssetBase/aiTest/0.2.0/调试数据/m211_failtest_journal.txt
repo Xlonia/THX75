@@ -1,0 +1,30 @@
+m211 失误测试记录（注入器=调试数据/m211_failtest.py；备份=工程外 D:\Hyomumoene\game\_m211_backup\mut，收尾删除）
+判定=对应探针日志里带点名编号的 FAIL 行；每组先跑未注入基线（必须全绿）；逐条还原并校验 sha256。
+
+BASE fsp exit=0 8s fails=0 
+M01 | fsp | FS18a | CAUGHT | exit=1 | 8s | restored=OK | fails=3 | clean 签名退回旧单形参（名=范围·文本型）
+M07 | fsp | FS18g | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | 旧节点「范围」槽的值不迁移到角色选择器位
+M08 | fsp | FS17a | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | rand() 换回 (1.0-randf()) 取补实现
+M09 | fsp | FS18d | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | 历史记账不看「直接打开过包」标记
+M15 | fsp | FS18e | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | 阈值触发器说明里去掉随机数上升沿一段
+M16 | fsp | FS18f | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | 形参拆分不看括号深度（括号内逗号也拆）
+M19 | fsp | FS18k | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | setloot 资源名称的下拉目录被拿掉（退回纯打字）
+BASE fmp exit=0 8s fails=0 
+M02 | fmp | I16c | CAUGHT | exit=1 | 8s | restored=OK | fails=3 | clean 留空=敌对一方：阵营判断取反（清成自己一侧）
+M03 | fmp | I16f | CAUGHT | exit=1 | 8s | restored=OK | fails=3 | clean 文本路径不按顶层逗号拆两个形参
+M04 | fmp | I16i | CAUGHT | exit=1 | 8s | restored=OK | fails=2 | 旧写法判定漏掉 inspellrange
+M05 | fmp | I16m | CAUGHT | exit=1 | 8s | restored=OK | fails=2 | reflex 等选择器操作的弹幕选择器不再从 arg 回取
+M06 | fmp | I16e | CAUGHT | exit=1 | 8s | restored=OK | fails=2 | 弹幕选择器的裸事件名不再识别
+M17 | fmp | I16c | CAUGHT | exit=1 | 8s | restored=OK | fails=2 | clean 忽略弹幕选择器（全清）
+M18 | fmp | I16o | CAUGHT | exit=1 | 8s | restored=OK | fails=1 | revolt 的目标定位器不再从 arg 回取
+BASE ec exit=0 33s fails=0 
+M10 | ec | BE16d | CAUGHT | exit=0 | 33s | restored=OK | fails=2 | 打开包标记对任何文件都置（含 .thx 单文件）
+M11 | ec | BE16a | CAUGHT | exit=0 | 33s | restored=OK | fails=1 | 图像目录漏掉内置画面 spell card
+M12 | ec | BE16c | CAUGHT | exit=0 | 31s | restored=OK | fails=2 | 向导忽略外部目录自带的分组
+M13 | ec | BE16a | CAUGHT | exit=0 | 32s | restored=OK | fails=1 | 内容根列举不跳过引擎/工具目录（addons 等进图片目录）
+M14 | ec | BE13 | CAUGHT | exit=0 | 34s | restored=OK | fails=2 | 工具条竖杠不挂到工具条（分组消失）
+MUT_DONE total=19 caught=19 bad=0
+
+过程：首轮 18 条=17 抓 1 漏（M12「向导忽略外部目录自带分组」——BE16c 只断言分类下拉的条目，而下拉直接读目录数据、不受该失误影响；列表项分组名与按分类筛选没断言）→ 补硬 BE16c（列表项分组名＋分组标题行＋选「系统字体」分类后条目数=系统字体数）；第二轮输出进了管道没落盘（且 --only 参数解析错导致整批重跑=19/19）；第三轮用最终代码完整重跑并落盘=本记录。
+新增 M19（setloot 资源名称下拉被拿掉→FS18k）。
+还原校验：全部 restored=OK；归档前 diff 体检（m211_diffcheck.py）确认 12 个文件的被删行逐条都是本批有意改动。

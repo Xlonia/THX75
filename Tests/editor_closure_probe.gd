@@ -1065,7 +1065,7 @@ func _bb_find_btn(root: Node, text0: String, out: Array) -> void:
 
 ## 【m210·作者 20261226】编辑器层：端口命中／单行节点／框选与 Shift 多选／多选拖动·删除／
 ## 连线样式（钝角折线·交叉点隧道·本机偏好落盘·设置页勾选）／向导选取／单实体连接／
-## 接错形状点名／否则如果按钮／工具条隔开不分组／保存再载入向导仍在
+## 接错形状点名／否则如果按钮／工具条竖杠分组／保存再载入向导仍在
 func _bb_m210(fails: int) -> int:
 	var cls: GDScript = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/danmaku_editor.gd")
 	var ed2: Control = cls.new()
@@ -1394,19 +1394,21 @@ func _bb_m210(fails: int) -> int:
 	if not be12:
 		fails += 1
 		print("EC_FAIL: BE12 语句检查器＋/－否则如果（btns=%d）" % btns.size())
-	## BE13 工具条：间距隔开（10px）、窄窗自动折行、不分组（无分隔线/组名）
+	## BE13 工具条分组（m211·作者澄清：用竖杠分隔，不是加间距）：范围选栏 ‖ 操作·触发器·语句 ‖ 命题·查询·选择器·常量 ‖ 运算·取参·检索器·列表·取位 ‖ 编辑工具
 	var tn: Node = (ed2._ng_link_pm.get_parent() as Node).get_parent()
-	var btn_n := 0
-	var grp_n := 0
+	var seq: Array = [] ## 逐子控件：按钮文字／「｜」=竖杠／范围选栏记作「范围」
 	for c in tn.get_children():
-		if c is BaseButton:
-			btn_n += 1
-		if c is VSeparator or c is HSeparator or c is Label:
-			grp_n += 1
-	if not (tn is HFlowContainer and btn_n == 15 and grp_n == 0 and (tn as Container).get_theme_constant("h_separation") == 10):
+		if c is VSeparator:
+			seq.append("｜")
+		elif c is OptionButton:
+			seq.append("范围")
+		elif c is BaseButton:
+			seq.append(str((c as BaseButton).text))
+	var want := ["范围", "｜", "+操作", "+触发器", "+语句", "｜", "+命题", "+查询", "+选择器", "+常量", "｜", "+运算", "+取参", "+检索器", "+列表", "+取位", "｜", "🗑删节点", "连线样式"]
+	if not (tn is HFlowContainer and seq == want and (tn as Container).get_theme_constant("h_separation") == 3):
 		fails += 1
-		print("EC_FAIL: BE13 工具条隔开不分组（%s 按钮 %d 分组件 %d h_sep=%d）" % [
-			(tn as Node).get_class(), btn_n, grp_n, (tn as Container).get_theme_constant("h_separation") if tn is Container else -1])
+		print("EC_FAIL: BE13 工具条竖杠分组（%s h_sep=%d）——实测 %s" % [
+		(tn as Node).get_class(), (tn as Container).get_theme_constant("h_separation") if tn is Container else -1, str(seq)])
 	## BE15 数据源向导：此前只能打字的槽（弹幕事件名等）从编辑器数据选取；「或直接填写」兜底
 	ed2._ng_add_func_op("danmaku")
 	var dn: Dictionary = ng.get_node_by_id(ng.sel_id)
@@ -1472,6 +1474,138 @@ func _bb_m210(fails: int) -> int:
 	if not be14:
 		fails += 1
 		print("EC_FAIL: BE14 保存再载入后向导仍在（wizard 随图落盘）")
+	## BE16【m211】资源类数据源向导二批：字体（包内＋系统）/图像资源（内容根图片＋内置画面）/对话文件/
+	##     战利品表（空目录如实说明）＋内容根列举跳过引擎目录＋直接打开包才置不记历史标记
+	var f_items: Array = ed2._ng_dyn_items("fonts")
+	var f_sys := 0
+	var f_bad := ""
+	for fi0 in f_items:
+		var fi: Array = fi0
+		if fi.size() < 3:
+			f_bad += "1元组 "
+		elif str(fi[0]).begins_with("os-"):
+			f_sys += 1
+			if str(fi[2]) != "系统字体（os- 前缀——注意版权）":
+				f_bad += "系统组名 "
+	var i_items: Array = ed2._ng_dyn_items("images")
+	var i_path := 0
+	var i_groups := {}
+	for ii0 in i_items:
+		var ii: Array = ii0
+		if ii.size() >= 3:
+			i_groups[str(ii[2])] = true
+			if str(ii[0]).contains("/") and str(ii[0]).get_extension().to_lower() in ContentFS.IMAGE_EXTS:
+				i_path += 1
+	var r_imgs: PackedStringArray = ContentFS.list_resource_files(ContentFS.IMAGE_EXTS)
+	var r_bad := ""
+	for rk in r_imgs:
+		var rkl := str(rk).to_lower()
+		if rkl.begins_with("addons/") or rkl.begins_with(".godot/") or rkl.begins_with("tests/") or rkl.begins_with("mods/"):
+			r_bad += rk + " "
+		elif not (str(rk).get_extension().to_lower() in ContentFS.IMAGE_EXTS):
+			r_bad += "非图片 " + rk + " "
+	var be16: bool = f_bad == "" and f_sys > 0 and i_items.size() > 1 and str((i_items[0] as Array)[0]) == "spell card" \
+		and i_path > 0 and i_groups.size() > 1 and r_bad == "" and r_imgs.size() == i_items.size() - 1
+	if not be16:
+		print("EC_FAIL: BE16a 资源目录（字体 %d·系统 %d·异常[%s]｜图像 %d·带路径 %d·分组 %d｜内容根图片 %d·异常[%s]）" % [
+			f_items.size(), f_sys, f_bad, i_items.size(), i_path, i_groups.size(), r_imgs.size(), r_bad])
+	var d_items: Array = ed2._ng_dyn_items("thx_dialog")
+	var l_items: Array = ed2._ng_dyn_items("loot")
+	var dlg_dir := "res://Tests/_tmp/ec_dlg"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dlg_dir))
+	var dlg_f := FileAccess.open(dlg_dir + "/ec_scene.thx", FileAccess.WRITE)
+	if dlg_f != null:
+		dlg_f.store_string("THX1\n" + JSON.stringify({"fmt": "THX1", "role": "dialog", "name": "ec_scene", "payload": {}}))
+		dlg_f.close()
+	var be16b: bool = d_items.is_empty() and l_items.is_empty() \
+		and ContentFS.thx_role("Tests/_tmp/ec_dlg/ec_scene.thx") == "dialog" \
+		and ContentFS.thx_role("gameAssetBase/clips_thx/clip_14.thx") != "dialog" and ContentFS.thx_role("gameAssetBase/clips_thx/clip_14.thx") != "" \
+		and ed2._ng_dyn_note("loot") != "" and ed2._ng_dyn_note("thx_dialog") != "" and ed2._ng_dyn_note("events") == "" \
+		and ed2._ng_dyn_cache.has("fonts") and ed2._ng_dyn_cache.has("images")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(dlg_dir + "/ec_scene.thx"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(dlg_dir))
+	if not be16b:
+		fails += 1
+		print("EC_FAIL: BE16b 对话文件/战利品表目录（现无数据=空＋说明）；thx_role 解析；缓存（对话 %d·战利品 %d·role=%s）" % [
+			d_items.size(), l_items.size(), ContentFS.thx_role("Tests/_tmp/ec_dlg/ec_scene.thx")])
+	## 字体槽单击=向导（分组下拉带「系统字体」）；选定后槽值=os- 前缀键
+	ed2._ng_add_func_op("display")
+	var fn: Dictionary = ng.get_node_by_id(ng.sel_id)
+	var fn_pi := -1
+	for pi7 in (fn.get("params", []) as Array).size():
+		if str(((fn["params"] as Array)[pi7] as Dictionary).get("wizard", "")) == "dyn:fonts":
+			fn_pi = pi7
+	if fn_pi >= 0 and f_sys > 0:
+		ng.unlink(str(fn.get("id", "")), fn_pi)
+		click.call(ng._param_slot_rect(fn, fn_pi).get_center())
+		await _aw_frames(2)
+		wz = last_wizard.call()
+		be16 = wz != null and str(wz.get("kind")) == "ext" and (wz.get("_items") as Array).size() == f_items.size() \
+			and (wz.get("_group") as OptionButton).item_count >= 2 and str(wz.get("ext_note")) == ed2._ng_dyn_note("fonts")
+		var be16_why := "wz=%s" % str(wz != null)
+		var grp_meta := PackedStringArray()
+		if wz != null:
+			var gop := wz.get("_group") as OptionButton
+			for gi in gop.item_count:
+				grp_meta.append(str(gop.get_item_metadata(gi)))
+			be16 = be16 and grp_meta.has("系统字体（os- 前缀——注意版权）") ## 分组下拉列出目录自带的分组（不是只剩「可选取的项」）
+			## 列表项自带分组名（分组标题行/按分类筛选靠它）＋选「系统字体」分类后条目数=系统字体数（筛选真生效）
+			var os_i0 := -1
+			var os_grp := ""
+			for wi0 in (wz.get("_items") as Array).size():
+				var it0: Dictionary = (wz.get("_items") as Array)[wi0]
+				if str(it0.get("key", "")).begins_with("os-"):
+					os_i0 = wi0
+					os_grp = str(it0.get("group", ""))
+					break
+			be16 = be16 and os_i0 >= 0 and os_grp == "系统字体（os- 前缀——注意版权）"
+			var head_txt := ""
+			for c0 in (wz.get("_list") as VBoxContainer).get_children():
+				if c0 is Label and str((c0 as Label).text).contains("系统字体"):
+					head_txt = str((c0 as Label).text)
+			be16 = be16 and head_txt == "— 系统字体（os- 前缀——注意版权）"
+			if be16 and grp_meta.has("系统字体（os- 前缀——注意版权）"):
+				var gi2 := grp_meta.find("系统字体（os- 前缀——注意版权）")
+				gop.select(gi2)
+				gop.item_selected.emit(gi2)
+				var n_f := (wz.get("_items") as Array).size()
+				be16 = n_f == f_sys ## 只剩系统字体
+				if be16:
+					gop.select(0)
+					gop.item_selected.emit(0) ## 切回「全部」
+				be16_why += " 选分类后 %d/系统 %d" % [n_f, f_sys]
+			be16_why += " 列表项分组[%s] 标题[%s]" % [os_grp, head_txt]
+			be16_why = "kind=%s 项 %d/%d 分组下拉 %d %s 说明[%s]" % [str(wz.get("kind")), (wz.get("_items") as Array).size(), f_items.size(),
+				gop.item_count, str(grp_meta), str(wz.get("ext_note"))]
+		if be16:
+			var os_i := -1
+			for wi in (wz.get("_items") as Array).size():
+				if str(((wz.get("_items") as Array)[wi] as Dictionary).get("key", "")).begins_with("os-"):
+					os_i = wi
+					break
+			wz.set("_sel", os_i)
+			wz.call("_confirm")
+			be16 = os_i >= 0 and str(((fn["params"] as Array)[fn_pi] as Dictionary).get("value", "")).begins_with("os-")
+			if wz != null:
+				wz.queue_free()
+			await _aw_frames(1)
+		if not be16:
+			print("EC_FAIL: BE16c 字体槽向导（分组下拉/选取 os- 键）pi=%d sys=%d——%s" % [fn_pi, f_sys, be16_why])
+	else:
+		print("EC_FAIL: BE16c display 节点缺字体向导槽（pi=%d）" % fn_pi)
+	if not be16:
+		fails += 1
+	var pk0 := str(GameGlobals.opened_package)
+	ed2._mark_package_opened("D:/x/a.thx")
+	var be16d: bool = str(GameGlobals.opened_package) == ""
+	ed2._mark_package_opened("D:/x/a.thxp")
+	be16d = be16d and str(GameGlobals.opened_package) == "D:/x/a.thxp"
+	ed2._mark_package_opened("D:/x/b.THXE")
+	be16d = be16d and str(GameGlobals.opened_package) == "D:/x/b.THXE"
+	GameGlobals.opened_package = pk0
+	if not be16d:
+		fails += 1
+		print("EC_FAIL: BE16d 直接打开包标记（只认 .thxp/.thxe——.thx 单文件不置）")
 	## 清理：偏好与脚本沙箱零残留
 	ed2._ng_linestyle_set(false, 0)
 	ed2._ng_linestyle_set(false, 1)
