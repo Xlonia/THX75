@@ -1,0 +1,5 @@
+# olds/=隔离区：未跟踪的残留不再出现在 git status；已跟踪件（git mv 进来的）照常跟踪
+*
+!/.gitignore
+!/olds.md
+!/\.gdignore
