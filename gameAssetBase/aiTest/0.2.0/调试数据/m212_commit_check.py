@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 ## m212 提交说明逐条对码（收尾协议⑱）：标识符检查表在暂存内容里逐条 grep——缺一条即退出 1
-## 跑法：python m212_commit_check.py kit|th75
+## 跑法：python m212_commit_check.py kit|th75|th75c（th75c＝收尾验证记录提交）
 import io, subprocess, sys
 sys.stdout.reconfigure(encoding="utf-8")
 KIT = r"D:\Hyomumoene\game\th75\addons\thxgamekit\kit"
@@ -35,6 +35,13 @@ CHECKS = {
 	"th75": (TH75, [
 		"FS19a", "FS19f", "I17a", "I17h", "BE17a", "BE17e", "三十、m212 批", "符卡缺省每拍流程", "收尾排期", "过程失误",
 		"m212_failtest", "m212_regression", "m212_close_verify", "olds/*", "755b72b",
+	]),
+	# th75 第三笔＝收尾验证记录：标识符全部取自该提交说明里的断言，在暂存内容（专案验证节＋全点清单验证行＋两份日志）里逐条 grep
+	"th75c": (TH75, [
+		"没覆盖到的", "115 条被删行", "14 个改动文件", "32 条全被抓", "21/21 全绿", "6b3a284e3589", "1020 文件",
+		"4132f126", "godot_ai_workbench", "project.godot.standalone", "三仓", "755b72b", "973fc61", "c561031",
+		"验证（20270101 收尾", "KIT_OK", "EDT_OK", "ENT_OK", "FLOW_OK", "EXT_FAIL 4", "CLOSE_VERIFY_DONE",
+		"FLOWSCRIPT_DONE fails=0", "FLOWMOUNT_DONE fails=0", "FLOWRUNTIME_DONE fails=0", "EC_OK", "m212_close_verify",
 	]),
 }
 key = sys.argv[1] if len(sys.argv) > 1 else "kit"

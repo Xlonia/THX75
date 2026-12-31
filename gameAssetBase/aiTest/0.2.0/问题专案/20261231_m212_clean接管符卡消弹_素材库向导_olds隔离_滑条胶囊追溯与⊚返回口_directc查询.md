@@ -89,7 +89,23 @@
 
 ## 七、验证
 
-（收尾后回填）
+| 项 | 结果 |
+|---|---|
+| 解析检查 `--check-only` | 14 个改动文件（kit 11＋探针脚本 3）零 Parse Error |
+| diff 体检 | 115 条被删行逐条核对＝全部为本批有意改动（`调试数据/m212_diffcheck.log`） |
+| flow_script_probe | `FLOWSCRIPT_DONE fails=0`——FS16g（查询目录 27 项）＋新增 FS19a–f |
+| flow_mount_probe | `FLOWMOUNT_DONE fails=0`——新增 I17a–h（I16l 旧文本读入两形参走归一路径照过） |
+| flow_runtime_probe | `FLOWRUNTIME_DONE fails=0` |
+| editor_closure_probe | `EC_OK`——新增 BE17a–e；BE17a 对 `thx_kernel_cfg.json` 先备份后逐字节还原（md5 `4132f126…` 全程不变） |
+| 失误测试 | **32 条全被抓**（`m212_failtest.py`：首跑 28 抓到＋4 条注入串自身毛病修正后复抓；注入器加「注入后先 --check-only」一步；**最终代码完整重跑 run5＝正式记录：caught=32 bad=0、全部 restored=OK**；记录=`m212_failtest_journal.txt`＋五次日志） |
+| 回归 | **21/21 全绿**＋gameAssetBase md5 零变化（1020 文件·聚合 `6b3a284e3589`）——`m212_regression.log` |
+| th75 编辑器模式 | `c561031` exit=0、零脚本错误（仅有的 10 条 ERROR 全＝godot_ai_workbench 插件退出清理·环境旧况） |
+| 独立副本编辑器模式 | `755b72b` exit=0、零脚本错误、零 ERROR；project.godot／project.godot.standalone 在位 |
+| kit 新克隆冒烟 | 整仓克隆两次 rc=128（网络）→浅克隆成功 head=`755b72b`；新克隆编辑器模式 OK；kit_smoke **KIT_OK**（4 PASS）／editor_smoke **EDT_OK**（13）／entity_smoke **ENT_OK**（5）／flow_probe **FLOW_OK**；ext_smoke FAIL 4＝新克隆无 C++ 扩展二进制（四项装载失败·th75 侧 EXT_OK·非回归） |
+| 推送后复跑 | FSP fails=0／FMP fails=0／FRT fails=0／EC_OK |
+| 三仓 | kit=`755b72b`／th75=`973fc61`（olds 隔离）＋`c561031`（m212 主提交）＋收尾验证记录提交／独立副本=`755b72b` |
+
+**没覆盖到的（如实）**：①素材库设置里"字体"种类的编辑器接线（`_ng_dyn_items` 的 fonts 过滤）——内容根里包内字体为 0，没有真实数据可断言，只有纯函数（FS19e）覆盖；②节点图的绘制类改动（胶囊/括号/下划线/拖动条细轨/⊚/底色对色）只有函数在位与数据路径断言，**实际观感请作者在编辑器里看一眼**；③拖动条目前只有 `setspell 序号` 一个槽有。
 
 ## 八、下批
 
