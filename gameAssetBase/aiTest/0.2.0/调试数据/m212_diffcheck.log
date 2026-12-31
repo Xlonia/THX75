@@ -1,0 +1,130 @@
+=== addons/keshinozo/versus/battle_arena.gd  (-36 / +145)
+   -·var names := PackedStringArray(["hp", "hpper", "allhp", "x", "y", "damage"])
+   -·if _ms_spell.is_empty() and not run.has("ms_idx"):
+   -···## 选择器=在其中选取特定条件的弹幕个体（留空=全部）。一次性清除（_clean_by_emitters）。
+   -···## 旧写法（新二 L1325 时期·持续消弹圆：注册图形范围/档位半径）：单形参 inspellrange /
+   -···## radius(N) / 范围=N / sel:·ev:，或旧文本读入两槽后"角色选择器位=旧值·弹幕选择器空"
+   -···## ——都照旧走 _apply_clean，旧图/旧文本原样可用。弹幕选择器位上的 radius(…) 是新写法
+   -···var clegacy := false
+   -···if cargs.size() <= 1:
+   -····clegacy = _clean_legacy_shape(cwho)
+   -···elif cprm == "":
+   -····clegacy = _clean_legacy_shape(cwho)
+   -···if not clegacy:
+   -····_clean_by_emitters(ent, cwho, cprm, run)
+   -····## 【作者 20261117】每事件帧消弹：svg 范围内敌方弹幕清除（10Hz）
+   -····var svgd: Dictionary = run.get("svg") if run.get("svg") is Dictionary else {}
+   -····var cr: float = float(svgd.get("r", float(run.get("r", 50.0))))
+   -····if cr <= 0.0:
+   -·····cr = 50.0
+   -····## 【m105 作者"范围没写好"】显式范围可写：radius(N) 函数链 / 范围=N kv
+   -····## 优先（表达式自表范围，编辑器可改）；缺省=注册图形/档位半径（现状链）
+   -····## 【m211】结构化路径的单形参落在 arg（params 为空）——两处都看
+   -····var crad := cprm if cprm != "" else cwho
+   -····if crad.contains("radius("):
+   -·····var csel: Dictionary = BulletOps.parse_dsel(crad)
+   -·····if float(csel.get("r", 0.0)) > 0.0:
+   -······cr = float(csel["r"])
+   -····elif _kv(crad).has("范围"):
+   -·····cr = float(_kv(crad)["范围"])
+   -····_apply_clean(ent, cr)
+   -····_run_sel_op(ent, st, run) ## params 带 sel:/ev: 时续走选择器操作
+   -·run0["steps_tick"] = sp0.steps_tick if sp0.steps_tick.size() > 0 \
+   -··else [{"op": "clean", "arg": "", "params": "inspellrange"}] ## 古典兜底
+   -··if run0["steps_tick"].is_empty():
+   -···run0["steps_tick"] = [{"op": "clean", "arg": "", "params": "inspellrange"}]
+   -func _clean_by_emitters(ent: BattleEntity, who: String, dsel: String, run: Dictionary) -> int:
+   -## 档位半径的消弹圆）——宿主仍按旧路径消费
+=== addons/thx_gamekit/core/content_fs.gd  (-1 / +64)
+   -·"__pycache__", "build", "dist", "out"]
+=== addons/thx_gamekit/core/flow/bullet_ops.gd  (-1 / +25)
+   -·for seg in e.split(".", false):
+=== addons/thx_gamekit/core/flow/flow_graph.gd  (-4 / +10)
+   -## 宿主补键后目录再扩（不猜）。directc 同（宿主运动方向语境未建）。
+   -·["hpper", "角色·剩余血量比"], ["ap", "角色·行动点"], ["pp", "角色·技力"],
+   -·["hpper", "剩余血量比"], ["ap", "行动点"], ["pp", "技力"]]
+   -··"dtype": FlowSignature.dtype_of(spec), "hint": str(spec.get("hint", "")), "dflt": dflt}
+=== addons/thx_gamekit/core/flow/flow_script_store.gd  (-0 / +22)
+=== addons/thx_gamekit/core/flow/flow_signature.gd  (-5 / +8)
+   -·## 特定条件的弹幕个体。一次性清除。旧写法 inspellrange/radius(N)/范围=N（注册图形范围/档位
+   -·## 半径的持续消弹圆）宿主仍兼容——旧图/旧文本里存的值原样可用
+   -··{"name": "弹幕选择器", "type": "danmaku_sel", "wizard": "dyn:events", "hint": "在这些发射者的弹幕里选取：留空=全部；radius(120)=执行者周围圆内；裸事件名=只选该事件；链式 radius(120).older(30)", "dflt": "", "opt": true},
+   -··{"name": "序号", "type": "int", "hint": "1=能力 n/2=符卡 s/3=主要 m（留空=主要）", "dflt": "", "opt": true},
+   -·"clean": {"zh": "清除对于该角色有伤害的所有特定弹幕：角色选择器定位特定角色（对所有满足它的发射者清除弹幕，留空=敌对一方），弹幕选择器定位特定条件的弹幕个体（留空=全部）", "src": "新二 L1353", "impl": "两个选择器已实装（m211）＝一次性清除；清除数量暂存运行上下文 clean_n，未接返回值；旧写法 inspellrange
+=== addons/thx_gamekit/core/kit.gd  (-0 / +34)
+=== addons/thx_gamekit/editor/danmaku_editor.gd  (-18 / +142)
+   -···_asset_cap.text = "材质（纹理）— %d 项" % _assets.item_count
+   -·var g := FlowScriptStore.read_graph(sname)
+   -·if not bool(g.get("ok", false)):
+   -··_set_status("载入脚本失败：%s" % str(g.get("msg", "")))
+   -··return false
+   -·_ng.set_nodes(g.get("nodes", []))
+   -·_set_status("已载入脚本「%s」（%s）" % [_ng_script_name, FlowScriptStore.path_of(_ng_script_name)])
+   -··var ext: Array = _ng_dyn_items(kind.substr(4))
+   -··var dnote := _ng_dyn_note(kind.substr(4))
+   -func _ng_dyn_items(src: String) -> Array:
+   -··return _ng_dyn_cache[src]
+   -···for fr in ContentFS.list_resource_files(ContentFS.FONT_EXTS):
+   -···for p0 in ContentFS.list_resource_files(ContentFS.IMAGE_EXTS):
+   -·return out
+   -···_ng_insp_box.add_child(unl2)
+   -·for f in ContentFS.list_dir("gameAssetBase/shooting/danmaku16pxs"):
+   -··if f.ends_with(".png") or f.ends_with(".PNG"):
+   -···names.append(f.get_basename())
+=== addons/thx_gamekit/editor/ui_v2/flow_param_wizard.gd  (-0 / +16)
+=== addons/thx_gamekit/editor/ui_v2/node_graph.gd  (-44 / +329)
+   -·"trig": Color("c887ff"), "prop": Color("3bc5ff"),
+   -·"tsel": Color("3bff40"), "flow": Color("eeb30b"),
+   -## 端口形状字形（10px——圆/三角/方/日/田/C/W/X）
+   -func _draw_shape(c: Vector2, dtype: String, red := false) -> void:
+   -·var s := 5.0
+   -··body.bg_color = C_PANEL
+   -··_draw_shape(_port_out(n), FlowGraph.out_shape(n, FlowGraph._index(nodes)), bool(n.get("gen_used", false)))
+   -·var gen := bool(n.get("gen_used", false))
+   -·_draw_shape(_port_out(n), FlowGraph.out_shape(n, FlowGraph._index(nodes)), gen)
+   -···draw_style_box(ib, inner) ## 空缺（参数元件安放位）
+   -···var src: String = src_text(n, pi)
+   -···var txt := "%s ← %s" % [p["name"], src]
+   -···draw_string(ThemeDB.fallback_font, inner.position + Vector2(4, 12), txt,
+   -····HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_TRIG if src != "" else C_TEXT_DIM)
+   -···draw_style_box(ib, inner)
+   -···## 【m165 A12 v2】value 槽=节点内输入框位（双击编辑）——接了外供线时显示线来源
+   -···var src2: String = src_text(n, pi)
+   -···if src2 != "":
+   -····draw_string(ThemeDB.fallback_font, inner.position + Vector2(4, 12),
+   -·····"%s ← %s" % [p["name"], src2],
+   -·····HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_TRIG)
+   -····var label := ("(" + str(p["name"]) + ")") if (is_blk and pi > 0) else str(p["name"])
+   -····var vb := StyleBoxFlat.new()
+   -····vb.bg_color = Color(0, 0, 0, 0.5)
+   -····vb.border_color = C_BORDER
+   -····vb.set_border_width_all(1)
+   -····vb.set_corner_radius_all(2)
+   -····draw_style_box(vb, box)
+   -·····vt = "（留空·不触发）▾"
+   -····draw_string(ThemeDB.fallback_font, box.position + Vector2(4, 11), vt,
+   -·····HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 8.0, 10, C_TEXT if vt != "" else C_TEXT_DIM)
+   -····## 输入框提示角标（右侧三点——可编辑暗示；预设/下拉/向导=下拉箭头）
+   -····var pickable := is_preset or not chs_of(p).is_empty() or str(p.get("wizard", "")) != ""
+   -····draw_string(ThemeDB.fallback_font, Vector2(inner.end.x - 16.0, inner.end.y - 4.0),
+   -·····"▾" if pickable else "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_TEXT_DIM)
+   -·le.position = _sv(sr.position) ## 【m208】控件=屏幕坐标（世界点过视图变换）
+   -·le.size = Vector2(sr.size.x * view_zoom, sr.size.y * view_zoom)
+   -·add_child(le)
+   -·_param_edit = {"le": le, "id": str(n["id"]), "pi": pi}
+   -···var p: Dictionary = ps[pi]
+   -···p["value"] = _ctl_text(le) ## 【m209·实锤】OptionButton 提交选中项的键（此前 le.text=显示中文名——下拉选"角色位置x"存进去的就是中文名，表达式求值必败=作者"键入正常参数不成功"根因）
+   -···if str(p.get("from", "")) != "":
+   -····p["from"] = "" ## 手改清除外供线（输入框优先——双形态取一）
+   -····p["from_port"] = ""
+=== docs/FLOW-SYNTAX.md  (-5 / +46)
+   -| `radius(r)` | 施法者 r 像素内 |
+   -- 两个选择器的新写法=**一次性清除**。
+   -- **旧写法仍可用**（新二 L1325 时期）：单形参 `clean(inspellrange)` / `clean(radius(N))` /
+   -  `clean(范围=N)`＝注册图形范围或档位半径的**持续消弹圆**（清执行者周围的敌对弹）。旧图、旧文本
+   -  里存的值原样能用；节点图里旧「范围」槽的值读入后落在角色选择器位，宿主据此走旧路径。
+=== Tests/flow_script_probe.gd  (-1 / +55)
+   -·_chk(t16_desc_bad == "" and FlowGraph.QUERY_ITEMS.size() == 26 and t16_q_wiz
+=== Tests/flow_mount_probe.gd  (-0 / +142)
+=== Tests/editor_closure_probe.gd  (-0 / +181)
+被删行合计 115

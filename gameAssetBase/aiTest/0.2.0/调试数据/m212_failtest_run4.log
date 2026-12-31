@@ -1,0 +1,3 @@
+BASE fmp exit=0 10s fails=0 
+M18 | fmp | I17b | CAUGHT | exit=1 | 10s | restored=OK | fails=2 | 整数半径文本带 .0（radius(150.0)）
+MUT_DONE total=1 caught=1 bad=0

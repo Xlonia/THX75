@@ -1,0 +1,68 @@
+BASE fsp exit=0 8s fails=0 
+M01 | fsp | FS19e | ANCHOR_OK | 文件夹显示设置：路径上祖先的设置不再生效（只剩根的设置）
+M02 | fsp | FS19e | ANCHOR_OK | 素材清单不按文件夹显示设置过滤（隐藏的照列）
+M03 | fsp | FS19f | ANCHOR_OK | 内容根扫描跳过表漏掉 olds/
+M04 | fsp | FS19b | ANCHOR_OK | 弹幕选择器函数链又按所有点拆段（带小数半径被拆坏）
+M05 | fsp | FS19d | ANCHOR_OK | 内置缺省符卡每拍流程写死 radius(50)（不再是符卡登记范围）
+M06 | fsp | FS19a | ANCHOR_OK | 取参目录漏掉 directc
+M07 | fsp | FS19a | ANCHOR_OK | 查询目录漏掉 directc
+M08 | fsp | FS19c | ANCHOR_OK | setspell 序号不再声明取值范围（无拖动条）
+M09 | fsp | FS19c | ANCHOR_OK | 取值范围不透传到槽（签名有、槽里没有）
+BASE fmp exit=0 8s fails=0 
+M10 | fmp | I17c | ANCHOR_OK | 纯范围 clean 不再武装持续消弹域（全走一次性）
+M11 | fmp | I17a | ANCHOR_OK | 旧写法 范围=N 不归一成 radius(N)
+M12 | fmp | I17b | ANCHOR_OK | 符卡登记范围不看 svgresign 注册的半径（只看档位半径）
+M13 | fmp | I17g | ANCHOR_OK | 挂了 spelltick 脚本的符卡仍叠加缺省每拍流程
+M14 | fmp | I17f | ANCHOR_OK | 缺省每拍流程不执行（tick_default 形同虚设）
+M15 | fmp | I17h | ANCHOR_OK | directc 分份起点漏掉 -11.25° 偏移（第 0 份边界错位）
+M16 | fmp | I17h | ANCHOR_OK | 实体命题语境不带 directc
+M17 | fmp | I17h | ANCHOR_OK | 角色命题编译的变量表漏掉 directc
+M18 | fmp | I17b | ANCHOR_OK | 生成的半径文本带 .0（radius(80.0)）
+BASE ec exit=0 33s fails=0 
+M19 | ec | BE17b | ANCHOR_OK | 素材库纹理列表不理会文件夹显示设置
+M20 | ec | BE17b | ANCHOR_OK | 图像数据源向导目录不按文件夹显示设置过滤
+M21 | ec | BE17c | ANCHOR_OK | 所有槽都当成弹幕选择器（事件名槽目录也打头 spellrange()）
+M22 | ec | BE17e | ANCHOR_OK | 脚本列表不列「缺省·符卡每拍（内置）」
+M23 | ec | BE17e | ANCHOR_OK | 打开「缺省·符卡每拍」载入空图
+M24 | ec | BE17c | ANCHOR_OK | 弹幕选择器槽的目录不打头 spellrange()
+M25 | ec | BE17a | ANCHOR_OK | 清掉设置后留空壳键 asset_dirs
+M26 | ec | BE17b | ANCHOR_OK | 目录树不递归（只列顶层文件夹）
+M27 | ec | BE17c | ANCHOR_OK | 向导「文件夹…」按钮不接通素材库向导
+M28 | ec | BE17d | ANCHOR_OK | 拖动条写回的数字不去尾零
+M29 | ec | BE17d | ANCHOR_OK | 拖动条拖动不写回槽值
+M30 | ec | BE17d | ANCHOR_OK | 双击接了线的槽不追溯来源
+M31 | ec | BE17d | ANCHOR_OK | 双击返回口不跳到它接到的节点
+M32 | ec | BE17d | ANCHOR_OK | 返回口接到多个节点时不弹菜单（直接跳第一个）
+MUT_DONE total=32 caught=0 bad=32
+  BAD: M01 | fsp | FS19e | ANCHOR_OK | 文件夹显示设置：路径上祖先的设置不再生效（只剩根的设置）
+  BAD: M02 | fsp | FS19e | ANCHOR_OK | 素材清单不按文件夹显示设置过滤（隐藏的照列）
+  BAD: M03 | fsp | FS19f | ANCHOR_OK | 内容根扫描跳过表漏掉 olds/
+  BAD: M04 | fsp | FS19b | ANCHOR_OK | 弹幕选择器函数链又按所有点拆段（带小数半径被拆坏）
+  BAD: M05 | fsp | FS19d | ANCHOR_OK | 内置缺省符卡每拍流程写死 radius(50)（不再是符卡登记范围）
+  BAD: M06 | fsp | FS19a | ANCHOR_OK | 取参目录漏掉 directc
+  BAD: M07 | fsp | FS19a | ANCHOR_OK | 查询目录漏掉 directc
+  BAD: M08 | fsp | FS19c | ANCHOR_OK | setspell 序号不再声明取值范围（无拖动条）
+  BAD: M09 | fsp | FS19c | ANCHOR_OK | 取值范围不透传到槽（签名有、槽里没有）
+  BAD: M10 | fmp | I17c | ANCHOR_OK | 纯范围 clean 不再武装持续消弹域（全走一次性）
+  BAD: M11 | fmp | I17a | ANCHOR_OK | 旧写法 范围=N 不归一成 radius(N)
+  BAD: M12 | fmp | I17b | ANCHOR_OK | 符卡登记范围不看 svgresign 注册的半径（只看档位半径）
+  BAD: M13 | fmp | I17g | ANCHOR_OK | 挂了 spelltick 脚本的符卡仍叠加缺省每拍流程
+  BAD: M14 | fmp | I17f | ANCHOR_OK | 缺省每拍流程不执行（tick_default 形同虚设）
+  BAD: M15 | fmp | I17h | ANCHOR_OK | directc 分份起点漏掉 -11.25° 偏移（第 0 份边界错位）
+  BAD: M16 | fmp | I17h | ANCHOR_OK | 实体命题语境不带 directc
+  BAD: M17 | fmp | I17h | ANCHOR_OK | 角色命题编译的变量表漏掉 directc
+  BAD: M18 | fmp | I17b | ANCHOR_OK | 生成的半径文本带 .0（radius(80.0)）
+  BAD: M19 | ec | BE17b | ANCHOR_OK | 素材库纹理列表不理会文件夹显示设置
+  BAD: M20 | ec | BE17b | ANCHOR_OK | 图像数据源向导目录不按文件夹显示设置过滤
+  BAD: M21 | ec | BE17c | ANCHOR_OK | 所有槽都当成弹幕选择器（事件名槽目录也打头 spellrange()）
+  BAD: M22 | ec | BE17e | ANCHOR_OK | 脚本列表不列「缺省·符卡每拍（内置）」
+  BAD: M23 | ec | BE17e | ANCHOR_OK | 打开「缺省·符卡每拍」载入空图
+  BAD: M24 | ec | BE17c | ANCHOR_OK | 弹幕选择器槽的目录不打头 spellrange()
+  BAD: M25 | ec | BE17a | ANCHOR_OK | 清掉设置后留空壳键 asset_dirs
+  BAD: M26 | ec | BE17b | ANCHOR_OK | 目录树不递归（只列顶层文件夹）
+  BAD: M27 | ec | BE17c | ANCHOR_OK | 向导「文件夹…」按钮不接通素材库向导
+  BAD: M28 | ec | BE17d | ANCHOR_OK | 拖动条写回的数字不去尾零
+  BAD: M29 | ec | BE17d | ANCHOR_OK | 拖动条拖动不写回槽值
+  BAD: M30 | ec | BE17d | ANCHOR_OK | 双击接了线的槽不追溯来源
+  BAD: M31 | ec | BE17d | ANCHOR_OK | 双击返回口不跳到它接到的节点
+  BAD: M32 | ec | BE17d | ANCHOR_OK | 返回口接到多个节点时不弹菜单（直接跳第一个）

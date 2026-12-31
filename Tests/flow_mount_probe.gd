@@ -716,6 +716,155 @@ func _run_all() -> void:
 	LevelState.start_lives = 0
 	LevelState.reset()
 	arena._ch_flow.level_scripts = []
+	## I17【m212·作者 20261231"以前的 clean 功能是现在的子集"】旧写法归一成新写法；spellrange()=符卡
+	##     登记范围（svgresign 注册半径→档位半径→50）；纯范围＋敌对一方=持续消弹域（与旧逐帧同）；
+	##     带条件=一次性；缺省符卡每拍流程接管古典兜底（挂了 spelltick 脚本=不叠加）；directc 运动方向
+	var i17_pl: BattleEntity = arena.player_leader
+	var i17_en: BattleEntity = arena.enemy_leader
+	if i17_pl == null or i17_en == null:
+		_fail("I17 拿不到自机/敌方领队")
+	else:
+		var i17_saved: Array = arena.bullets
+		var i17_p0 := i17_pl.position
+		var i17_e0 := i17_en.position
+		var i17_cr := i17_en.clear_radius
+		var i17_cf := i17_en.clear_frames
+		i17_pl.position = Vector2(100, 300)
+		i17_en.position = Vector2(300, 300)
+		i17_en.clear_radius = 0.0
+		i17_en.clear_frames = 0
+		var i17_in := func(b: Bullet) -> String:
+			return "在" if arena.bullets.has(b) else "清"
+		var i17_reset := func() -> void:
+			i17_en.clear_radius = 0.0
+			i17_en.clear_frames = 0
+		## 布弹：敌方自己 3 颗（320/280/500）＋自机 p1 330 p2 450＋追加 p3 370（80 内）p4 390（80 外）
+		var i17_fill := func() -> Dictionary:
+			var d := _i16_fill(i17_pl, i17_en)
+			d["p3"] = _i16_add(i17_pl, "demo_ring", Vector2(370, 300))
+			d["p4"] = _i16_add(i17_pl, "demo_ring", Vector2(390, 300))
+			return d
+		var i17_domain_ok := func(d: Dictionary) -> bool:
+			return is_equal_approx(i17_en.clear_radius, 80.0) and i17_en.clear_frames >= 8 \
+				and i17_in.call(d["p1"]) == "清" and i17_in.call(d["p3"]) == "清" \
+				and i17_in.call(d["p4"]) == "在" and i17_in.call(d["p2"]) == "在" \
+				and i17_in.call(d["e1"]) == "在" and arena.bullets.size() == 5
+		## a. 旧写法→函数链
+		var i17_a: bool = arena._clean_legacy_dsel("inspellrange") == "spellrange()" \
+			and arena._clean_legacy_dsel("范围=120") == "radius(120)" \
+			and arena._clean_legacy_dsel("radius(80)") == "radius(80)" \
+			and arena._clean_legacy_dsel("sel:shape=circle,r=60") == "radius(60)" \
+			and arena._clean_legacy_dsel("ev:onami") == "spellrange().onami"
+		_ck(i17_a, "I17a 旧写法归一：inspellrange→spellrange()／范围=N→radius(N)／sel:circle→radius／ev:名→spellrange().名（实得 %s｜%s｜%s）" % [
+			arena._clean_legacy_dsel("范围=120"), arena._clean_legacy_dsel("sel:shape=circle,r=60"), arena._clean_legacy_dsel("ev:onami")])
+		## b. 符卡登记范围半径代入＋纯范围判据
+		var i17_b: bool = arena._dsel_run_radius("spellrange()", {"svg": {"r": 80.0}}) == "radius(80)" \
+			and arena._dsel_run_radius("spellrange()", {"r": 150.0}) == "radius(150)" \
+			and arena._dsel_run_radius("spellrange()", {}) == "radius(50)" \
+			and arena._dsel_run_radius("spellrange()", {"svg": {"r": 66.0}, "r": 80.0}) == "radius(66)" \
+			and arena._dsel_run_radius("spellrange().older(30)", {"r": 80.0}) == "radius(80).older(30)" \
+			and arena._dsel_pure_radius("radius(80)") and not arena._dsel_pure_radius("radius(80).older(30)") \
+			and not arena._dsel_pure_radius("") and not arena._dsel_pure_radius("radius(80).onami")
+		_ck(i17_b, "I17b spellrange()=符卡登记范围（svgresign 注册半径→档位半径→50）；纯范围判据（实得 %s／%s／%s）" % [
+			arena._dsel_run_radius("spellrange()", {"r": 150.0}), arena._dsel_run_radius("spellrange().older(30)", {"r": 80.0}), arena._dsel_run_radius("spellrange()", {"svg": {"r": 66.0}, "r": 80.0})])
+		## c. 旧写法 clean|inspellrange（文本路径·档位 80）＝持续消弹域：半径 80·可视圆再武装·圆内敌弹清·圆外/己方不动
+		var i17_d: Dictionary = i17_fill.call()
+		var i17_ra := {"r": 80.0}
+		arena._exec_flow_step(i17_en, {"op": "clean", "arg": "", "params": "inspellrange"}, i17_ra)
+		var i17_c_ok: bool = i17_domain_ok.call(i17_d) and int(i17_ra.get("clean_n", -1)) == 2
+		_ck(i17_c_ok, "I17c 旧写法 clean|inspellrange=持续消弹域：半径 80·再武装·敌弹圆内 2 清圆外 2 在·己方 3 不动（半径 %s·余 %d·clean_n=%s）" % [
+			str(i17_en.clear_radius), arena.bullets.size(), str(i17_ra.get("clean_n", "?"))])
+		## d. 新写法 clean("", spellrange()) 同 run＝同一结果（结构化路径 argv——缺省每拍流程走的就是它）
+		i17_reset.call()
+		i17_d = i17_fill.call()
+		var i17_rb := {"r": 80.0}
+		arena._exec_flow_step(i17_en, {"op": "clean", "arg": "", "params": "spellrange()", "argc": 2, "argv": ["", "spellrange()"]}, i17_rb)
+		var i17_d_ok: bool = i17_domain_ok.call(i17_d) and int(i17_rb.get("clean_n", -1)) == 2
+		_ck(i17_d_ok, "I17d 新写法 clean(\"\", spellrange())＝旧写法同一结果（旧=新的子集；余 %d·clean_n=%s）" % [arena.bullets.size(), str(i17_rb.get("clean_n", "?"))])
+		## e. 带条件=一次性：radius(80).older(999) 一颗都不清、不武装消弹域
+		i17_reset.call()
+		i17_d = i17_fill.call()
+		var i17_re := {"r": 80.0}
+		arena._exec_flow_step(i17_en, {"op": "clean", "arg": "", "params": "", "argc": 2, "argv": ["", "radius(80).older(999)"]}, i17_re)
+		_ck(i17_en.clear_radius == 0.0 and arena.bullets.size() == 7 and int(i17_re.get("clean_n", -1)) == 0,
+			"I17e 带条件的 clean=一次性清除（older(999) 选不到→不清·不武装域；余 %d·半径 %s）" % [arena.bullets.size(), str(i17_en.clear_radius)])
+		## f. 缺省符卡每拍流程：_ms_spell_tick 走内置脚本＝域武装（接管古典兜底）
+		var i17_sd: FlowScript = arena._spell_tick_default()
+		i17_reset.call()
+		i17_d = i17_fill.call()
+		var i17_rd := {"r": 80.0, "tick_default": true, "spell": null}
+		arena._ms_spell_tick(i17_en, i17_rd)
+		var i17_f_ok: bool = i17_sd != null and i17_sd.trigger_fire() == "spelltick" and i17_domain_ok.call(i17_d)
+		_ck(i17_f_ok, "I17f 缺省符卡每拍流程：run.tick_default→每事件帧跑内置 spelltick(){clean(\"\",spellrange())}＝域武装（半径 %s·余 %d）" % [
+			str(i17_en.clear_radius), arena.bullets.size()])
+		## g. 挂载判定：符卡无 steps_tick 且没挂 spelltick 脚本→tick_default；挂了 spelltick 脚本→不叠加
+		var i17_col := "spell_s_evs"
+		var i17_col0: Variant = i17_en.db.get(i17_col, "")
+		var i17_sp := SpellData.new()
+		i17_sp.spell_name = "i17_probe_spell"
+		GameGlobals.editor_spells.append(i17_sp)
+		i17_en.db[i17_col] = "i17_probe_spell"
+		var i17_runs0: int = arena._spell_runs.size()
+		var i17_m1: bool = arena._mount_tier_spell(i17_en, "s", 80.0, 0, 1.0)
+		var i17_r1: Dictionary = arena._spell_runs[arena._spell_runs.size() - 1] if arena._spell_runs.size() > i17_runs0 else {}
+		var i17_g1: bool = i17_m1 and bool(i17_r1.get("tick_default", false)) and (i17_r1.get("steps_tick", [1]) as Array).is_empty()
+		var i17_nodes: Array = FlowGraph.nodes_from_script(FlowScript.make("i17_tick", "spelltick", {}, [{"op": "toast", "args": ["i17"]}]))
+		var i17_w: Dictionary = FlowScriptStore.write_graph("i17_tick", i17_nodes)
+		_created.append("i17_tick")
+		i17_sp.scripts = "i17_tick"
+		arena._ms_install()
+		var i17_m2: bool = arena._mount_tier_spell(i17_en, "s", 80.0, 0, 1.0)
+		var i17_r2: Dictionary = arena._spell_runs[arena._spell_runs.size() - 1] if arena._spell_runs.size() > i17_runs0 else {}
+		var i17_g2: bool = bool(i17_w.get("ok", false)) and i17_m2 and not i17_r2.has("tick_default") \
+			and arena._ms_spell.has("i17_probe_spell") and (arena._ms_spell["i17_probe_spell"] as Dictionary).has("spelltick")
+		_ck(i17_g1 and i17_g2, "I17g 挂载判定：无 steps_tick 且无 spelltick 脚本→tick_default（%s）；挂了 spelltick 脚本→不叠加（%s·写脚本 %s）" % [
+			str(i17_g1), str(i17_g2), str(i17_w.get("msg", ""))])
+		arena._spell_runs = arena._spell_runs.slice(0, i17_runs0)
+		i17_sp.scripts = ""
+		GameGlobals.editor_spells.erase(i17_sp)
+		if i17_col0 == null:
+			i17_en.db.erase(i17_col)
+		else:
+			i17_en.db[i17_col] = i17_col0
+		arena._ms_install()
+		## h. directc 运动方向：0 向右·4 向上·8 向左·12 向下·45°=2；进流程条件语境
+		i17_en.set_meta("_ct_directc", -1)
+		i17_en.set_meta("_ct_last_pos", Vector2(300, 300))
+		i17_en.position = Vector2(310, 300)
+		arena._ct_directc_track(i17_en)
+		var i17_h1 := int(i17_en.get_meta("_ct_directc", -9)) == 0
+		i17_en.set_meta("_ct_last_pos", i17_en.position)
+		i17_en.position = Vector2(310, 290)
+		arena._ct_directc_track(i17_en)
+		var i17_h2 := int(i17_en.get_meta("_ct_directc", -9)) == 4
+		i17_en.set_meta("_ct_last_pos", i17_en.position)
+		i17_en.position = Vector2(300, 290)
+		arena._ct_directc_track(i17_en)
+		var i17_h3 := int(i17_en.get_meta("_ct_directc", -9)) == 8
+		i17_en.set_meta("_ct_last_pos", i17_en.position)
+		i17_en.position = Vector2(300, 300)
+		arena._ct_directc_track(i17_en)
+		var i17_h4 := int(i17_en.get_meta("_ct_directc", -9)) == 12
+		i17_en.set_meta("_ct_last_pos", i17_en.position)
+		i17_en.position = Vector2(310, 301)
+		arena._ct_directc_track(i17_en)
+		var i17_h6: bool = int(i17_en.get_meta("_ct_directc", -9)) == 0 ## 右偏下 5.7°——仍在第 0 份（-11.25°~11.25°）
+		i17_en.position = Vector2(300, 300)
+		i17_en.set_meta("_ct_last_pos", i17_en.position)
+		i17_en.position = Vector2(310, 290)
+		arena._ct_directc_track(i17_en)
+		var i17_hv: Dictionary = arena._flow_vals(i17_en, {}, -1)
+		var i17_h7: bool = arena._ct_cond_ok(i17_en, "directc==2") and not arena._ct_cond_ok(i17_en, "directc==0")
+		var i17_h5: bool = int(i17_en.get_meta("_ct_directc", -9)) == 2 and i17_hv.has("directc") and is_equal_approx(float(i17_hv["directc"]), 2.0) \
+			and arena._flow_cond(i17_en, "directc == clamp(directc,1,5)", {}, -1) and not arena._flow_cond(i17_en, "directc == 0", {}, -1) \
+			and arena._host_call("uby", [str(i17_en.uid_of()), "directc"], [float(i17_en.uid_of())], i17_en) == 2.0
+		_ck(i17_h1 and i17_h2 and i17_h3 and i17_h4 and i17_h5 and i17_h6 and i17_h7, "I17h directc 运动方向：右 0·上 4·左 8·下 12·45°=2·右偏下 5.7°=0；进条件语境/取参/角色命题（%s%s%s%s%s%s%s·语境=%s）" % [
+			str(i17_h1), str(i17_h2), str(i17_h3), str(i17_h4), str(i17_h5), str(i17_h6), str(i17_h7), str(i17_hv.get("directc", "?"))])
+		arena.bullets = i17_saved
+		i17_pl.position = i17_p0
+		i17_en.position = i17_e0
+		i17_en.clear_radius = i17_cr
+		i17_en.clear_frames = i17_cf
 
 ## 【m211·I16】布弹：执行者（敌方领队·300,300）发 3 颗（e1 320/e2 280 demo_ring·e3 500 demo_aimed）
 ## ＋自机发 2 颗（p1 330 demo_aimed／p2 450 demo_ring）；返回名字→弹（arena.bullets 整体替换）

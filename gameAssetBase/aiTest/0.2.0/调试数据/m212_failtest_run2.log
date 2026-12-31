@@ -1,0 +1,6 @@
+BASE fsp exit=0 11s fails=0 
+M06 | fsp | FS19a | CAUGHT | exit=1 | 10s | restored=OK | fails=1 | 取参目录漏掉 directc
+BASE fmp exit=0 10s fails=0 
+M18 | fmp | I17b | MISSED | exit=0 | 10s | restored=OK | fails=0 | 生成的半径文本留尾点（radius(150.)） | scr=none
+MUT_DONE total=2 caught=1 bad=1
+  BAD: M18 | fmp | I17b | MISSED | exit=0 | 10s | restored=OK | fails=0 | 生成的半径文本留尾点（radius(150.)） | scr=none

@@ -1606,6 +1606,207 @@ func _bb_m210(fails: int) -> int:
 	if not be16d:
 		fails += 1
 		print("EC_FAIL: BE16d 直接打开包标记（只认 .thxp/.thxe——.thx 单文件不置）")
+	## ================= 【m212·作者 20261231】BE17 =================
+	## BE17a 素材库文件夹显示设置（随内容走 thx_kernel_cfg.json·探针先备份后还原）：落盘→最近祖先生效→
+	##       按种类分开→下级单独改回→清掉
+	var cfg_abs: String = ContentFS.content_root().path_join("gameAssetBase/thx_kernel_cfg.json")
+	var cfg_existed := FileAccess.file_exists(cfg_abs)
+	var cfg_bytes := FileAccess.get_file_as_bytes(cfg_abs) if cfg_existed else PackedByteArray()
+	var sc0: Dictionary = THXKit.scenario_cfg.duplicate(true)
+	var be17: bool = THXKit.asset_dir_set("images", "a/b", false) and FileAccess.file_exists(cfg_abs) \
+		and THXKit.asset_dir_hidden("images", "a/b") and THXKit.asset_dir_hidden("images", "a/b/c") \
+		and not THXKit.asset_dir_hidden("images", "a") and not THXKit.asset_dir_hidden("fonts", "a/b") \
+		and THXKit.asset_dir_set("images", "a/b/c", true) and not THXKit.asset_dir_hidden("images", "a/b/c") \
+		and THXKit.asset_dir_clear("images") and not THXKit.asset_dir_hidden("images", "a/b") and not THXKit.scenario_cfg.has("asset_dirs")
+	if not be17:
+		fails += 1
+		print("EC_FAIL: BE17a 素材库文件夹显示设置：落盘/最近祖先生效/按种类分开/下级改回/清掉")
+	## BE17b 素材库向导窗口（目录树·根=内容根·有子目录）＋勾掉文件夹后：树上未勾＋数据源向导目录不再列
+	##       它的图片＋素材库纹理列表不列被隐藏文件夹＋清掉后恢复
+	var imgs0: Array = ed2._ng_dyn_items("images")
+	var dk := ""
+	for it0 in imgs0:
+		var k0 := str((it0 as Array)[0])
+		if k0.contains("/"):
+			dk = k0.get_base_dir()
+			break
+	ed2._open_asset_dirs_dialog("images")
+	await _aw_frames(2)
+	var dlg: Window = null
+	for c0 in ed2.get_children():
+		if c0 is Window and (c0 as Window).get_script() != null and str(((c0 as Window).get_script() as Script).resource_path).ends_with("asset_dirs_dialog.gd"):
+			dlg = c0
+	var be17b: bool = dlg != null and str(dlg.get("kind")) == "images" and dk != ""
+	if dlg != null:
+		var tr: Tree = dlg.get("_tree")
+		var root_it: TreeItem = tr.get_root() if tr != null else null
+		be17b = be17b and root_it != null and root_it.get_child_count() > 0 and root_it.get_text(0).contains("内容根")
+		be17b = be17b and THXKit.asset_dir_set("images", dk, false)
+		dlg.call("rebuild")
+		var it_d: TreeItem = (dlg.get("_items") as Dictionary).get(dk, null) as TreeItem
+		be17b = be17b and it_d != null and not it_d.is_checked(0) and it_d.get_text(0).contains("单独设置")
+		ed2._on_asset_dirs_changed() ## 设置改动回灌：数据源向导目录里不再有该文件夹的图片
+		var imgs1: Array = ed2._ng_dyn_items("images")
+		var leak := 0
+		for it1 in imgs1:
+			if str((it1 as Array)[0]).get_base_dir() == dk:
+				leak += 1
+		be17b = be17b and leak == 0 and imgs1.size() < imgs0.size()
+		var tex_cnt0: int = ed2._assets.item_count
+		be17b = be17b and THXKit.asset_dir_set("images", "gameAssetBase/shooting/danmaku16pxs", false)
+		ed2._refresh_assets()
+		var still := 0
+		for i in ed2._assets.item_count:
+			if not GameGlobals.editor_textures.has(str(ed2._assets.get_item_text(i))):
+				still += 1
+		be17b = be17b and still == 0 and ed2._assets.item_count <= tex_cnt0
+		be17b = be17b and THXKit.asset_dir_clear("images")
+		ed2._on_asset_dirs_changed()
+		be17b = be17b and ed2._ng_dyn_items("images").size() == imgs0.size()
+		dlg.queue_free()
+		await _aw_frames(1)
+	if not be17b:
+		fails += 1
+		print("EC_FAIL: BE17b 素材库向导（目录树）／勾掉后向导与素材库不列（dk=%s）" % dk)
+	## BE17c 数据源向导：图片/字体向导带「文件夹…」并接通素材库向导；弹幕选择器槽的目录打头=spellrange()；
+	##       事件名槽不带；槽的声明类型 stype 随签名落槽
+	ng.set_nodes([])
+	var cn17: Dictionary = FlowGraph.make_node("func", Vector2.ZERO, "be17fn")
+	FlowGraph.set_op(cn17, "clean")
+	var im: Dictionary = FlowGraph.make_node("func", Vector2.ZERO, "be17im")
+	FlowGraph.set_op(im, "image")
+	ng.set_nodes([cn17, im])
+	var be17c: bool = bool(ed2._ng_slot_is_dsel(cn17, 2)) and not bool(ed2._ng_slot_is_dsel(cn17, 1)) \
+		and str(((ed2._ng_dyn_items("events", true) as Array)[0] as Array)[0]) == "spellrange()" \
+		and str(((ed2._ng_dyn_items("events") as Array)[0] as Array)[0]) != "spellrange()" \
+		and str((cn17["params"][2] as Dictionary).get("stype", "")) == "danmaku_sel"
+	ed2._ng_open_wizard(str(im["id"]), 1, "dyn:images")
+	await _aw_frames(2)
+	var wz_i: PopupPanel = null
+	for c1 in ed2.get_children():
+		if c1 is PopupPanel and (c1 as PopupPanel).get_script() != null and str(((c1 as PopupPanel).get_script() as Script).resource_path).ends_with("flow_param_wizard.gd"):
+			wz_i = c1
+	if wz_i != null:
+		var dir_btn: Button = null
+		for b0 in wz_i.find_children("*", "Button", true, false):
+			if str((b0 as Button).text) == "文件夹…":
+				dir_btn = b0
+		be17c = be17c and str(wz_i.get("ext_src")) == "images" and dir_btn != null \
+			and (wz_i.get_signal_connection_list("dirs_requested") as Array).size() == 1
+		## 【协议⑳】断言落在「按钮→信号→窗口」这条路上：按下「文件夹…」＝真的弹出素材库向导（目录树窗口）
+		if dir_btn != null:
+			var n_win0 := 0
+			for cw in ed2.get_children():
+				if is_instance_valid(cw) and cw is Window and (cw as Window).get_script() != null and str(((cw as Window).get_script() as Script).resource_path).ends_with("asset_dirs_dialog.gd"):
+					n_win0 += 1
+			dir_btn.pressed.emit()
+			await _aw_frames(2)
+			var n_win1 := 0
+			var dlg2: Window = null
+			for cw2 in ed2.get_children():
+				if is_instance_valid(cw2) and cw2 is Window and (cw2 as Window).get_script() != null and str(((cw2 as Window).get_script() as Script).resource_path).ends_with("asset_dirs_dialog.gd"):
+					n_win1 += 1
+					dlg2 = cw2
+			be17c = be17c and n_win1 == n_win0 + 1 and dlg2 != null and str(dlg2.get("kind")) == "images"
+			if dlg2 != null:
+				dlg2.queue_free()
+		else:
+			be17c = false
+		wz_i.queue_free()
+	else:
+		be17c = false
+	ed2._ng_open_wizard(str(cn17["id"]), 2, "dyn:events")
+	await _aw_frames(2)
+	var wz_e: PopupPanel = null
+	for c2 in ed2.get_children():
+		if c2 is PopupPanel and (c2 as PopupPanel).get_script() != null and str(((c2 as PopupPanel).get_script() as Script).resource_path).ends_with("flow_param_wizard.gd"):
+			wz_e = c2
+	if wz_e != null:
+		var no_dir_btn := true
+		for b1 in wz_e.find_children("*", "Button", true, false):
+			no_dir_btn = no_dir_btn and str((b1 as Button).text) != "文件夹…"
+		be17c = be17c and str(wz_e.get("ext_src")) == "events" and no_dir_btn \
+			and ((wz_e.get("ext_items") as Array)[0] as Array)[0] == "spellrange()"
+		wz_e.queue_free()
+	else:
+		be17c = false
+	await _aw_frames(1)
+	if not be17c:
+		fails += 1
+		print("EC_FAIL: BE17c 向导「文件夹…」（图片有/事件名无）／弹幕选择器目录打头 spellrange()／stype")
+	## BE17d 节点图：带拖动条的槽（setspell 序号 1~3）按在细轨上=拖改；追溯：双击接了线的槽=跳到来源、
+	##       双击返回口=跳到它接到的节点（接了多个=弹菜单）；⊚/胶囊/括号/拖动条绘制函数在位
+	ng.set_nodes([])
+	var be17d: bool = ng.has_method("_draw_out_port") and ng.has_method("_draw_capsule") and ng.has_method("_draw_brackets") \
+		and ng.has_method("_draw_slider_track") and ng.has_method("_trace_at") and ng.has_method("_jump_to") \
+		and str(ng._slider_fmt(80.0, [50, 150, 1])) == "80" and str(ng._slider_fmt(2.5, [0, 5, 0.5])) == "2.5"
+	var f1: Dictionary = FlowGraph.make_node("func", Vector2(40, 100), "be17_f1")
+	FlowGraph.set_op(f1, "setspell")
+	var q1: Dictionary = FlowGraph.make_node("q", Vector2(400, 100), "be17_q1")
+	ng.set_nodes([f1])
+	var rg1: Variant = ((f1["params"] as Array)[2] as Dictionary).get("range", [])
+	var box: Rect2 = ng._edit_rect(f1, ng._param_slot_rect(f1, 2))
+	var sl: Dictionary = ng._slider_at(Vector2(box.position.x + 4.0 + (box.size.x - 8.0) * 0.5, box.end.y - 3.0))
+	be17d = be17d and rg1 is Array and (rg1 as Array) == [1, 3, 1] and str(sl.get("id", "")) == "be17_f1" and int(sl.get("pi", -1)) == 2
+	ng.set("_slider_edit", sl)
+	ng.call("_slider_move", Vector2(box.end.x - 4.0, box.end.y))
+	var v_hi: String = str(((f1["params"] as Array)[2] as Dictionary).get("value", ""))
+	ng.call("_slider_move", Vector2(box.position.x + 4.0, box.end.y))
+	var v_lo: String = str(((f1["params"] as Array)[2] as Dictionary).get("value", ""))
+	ng.set("_slider_edit", {})
+	be17d = be17d and v_hi == "3" and v_lo == "1"
+	ng.set_nodes([f1, q1])
+	((f1["params"] as Array)[2] as Dictionary)["from"] = "be17_q1"
+	var slot_c: Vector2 = ng._param_slot_rect(f1, 2).get_center()
+	var traced: bool = bool(ng._trace_at(slot_c))
+	be17d = be17d and traced and str(ng.get("sel_id")) == "be17_q1"
+	ng.set("sel_id", "")
+	var traced2: bool = bool(ng._trace_at(ng._port_out(q1)))
+	be17d = be17d and traced2 and str(ng.get("sel_id")) == "be17_f1"
+	var f2: Dictionary = FlowGraph.make_node("func", Vector2(40, 300), "be17_f2")
+	FlowGraph.set_op(f2, "setspell")
+	((f2["params"] as Array)[2] as Dictionary)["from"] = "be17_q1"
+	ng.set_nodes([f1, q1, f2])
+	((f1["params"] as Array)[2] as Dictionary)["from"] = "be17_q1"
+	ng.set("sel_id", "")
+	var tm: PopupMenu = ng.get("_trace_menu")
+	var traced3: bool = bool(ng._trace_at(ng._port_out(q1)))
+	tm = ng.get("_trace_menu")
+	be17d = be17d and traced3 and tm != null and tm.item_count == 2 and str(ng.get("sel_id")) == ""
+	if tm != null:
+		tm.hide()
+	if not be17d:
+		fails += 1
+		print("EC_FAIL: BE17d 节点图拖动条（%s→%s）／追溯（%s%s%s）" % [v_lo, v_hi, str(traced), str(traced2), str(traced3)])
+	## BE17e 逻辑工作区脚本列表列出「缺省·符卡每拍（内置）」；载入=内置流程的节点图；编译回同一脚本
+	ed2._ng_script_name = ""
+	ed2._refresh_ng_scripts("spell_tick_default")
+	var be17e: bool = not FlowScriptStore.exists("spell_tick_default")
+	var pick_i := -1
+	for i in ed2._ng_flow_pick.item_count:
+		if str(ed2._ng_flow_pick.get_item_metadata(i)) == "spell_tick_default":
+			pick_i = i
+	be17e = be17e and pick_i >= 0 and ed2._ng_flow_pick.get_item_text(pick_i).contains("缺省·符卡每拍") and ed2._ng_flow_pick.selected == pick_i
+	be17e = be17e and ed2._ng_load_script("spell_tick_default")
+	var cmp_d: Dictionary = FlowGraph.compile(ed2._ng.nodes, "spell_tick_default")
+	var sc_d: FlowScript = cmp_d.get("script")
+	be17e = be17e and str(ed2._ng_script_name) == "spell_tick_default" and ed2._ng.nodes.size() >= 2 \
+		and sc_d != null and sc_d.trigger_fire() == "spelltick" and sc_d.ops.size() == 1 \
+		and str(((sc_d.ops[0] as Dictionary).get("args", []) as Array)[1]) == "spellrange()"
+	ed2._ng_script_name = sb_name
+	ed2._refresh_ng_scripts(sb_name)
+	if not be17e:
+		fails += 1
+		print("EC_FAIL: BE17e 缺省·符卡每拍（列表项/载入节点图/编译回 spelltick+clean(\"\",spellrange())）")
+	## BE17 还原：内核配置文件逐字节写回（没动过作者数据）
+	if cfg_existed:
+		var fw := FileAccess.open(cfg_abs, FileAccess.WRITE)
+		if fw != null:
+			fw.store_buffer(cfg_bytes)
+			fw.close()
+	elif FileAccess.file_exists(cfg_abs):
+		DirAccess.remove_absolute(cfg_abs)
+	THXKit.scenario_cfg = sc0
 	## 清理：偏好与脚本沙箱零残留
 	ed2._ng_linestyle_set(false, 0)
 	ed2._ng_linestyle_set(false, 1)

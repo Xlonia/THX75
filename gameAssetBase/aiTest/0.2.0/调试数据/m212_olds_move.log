@@ -1,0 +1,78 @@
+D:\Hyomumoene\game\th75\gameAssetBase\aiTest\0.2.0\调试数据\m212_olds_move.py:118: SyntaxWarning: "\." is an invalid escape sequence. Such sequences will not work in the future. Did you mean "\\."? A raw string is also an option.
+  f.write("# olds/=隔离区：未跟踪的残留不再出现在 git status；已跟踪件（git mv 进来的）照常跟踪\n*\n!/.gitignore\n!/olds.md\n!/\.gdignore\n")
+git mv gamedata.gd → olds/gamedata.gd
+git mv gamedata.gd.uid → olds/gamedata.gd.uid
+git mv stats.gd → olds/stats.gd
+git mv stats.gd.uid → olds/stats.gd.uid
+git mv test1.gd → olds/test1.gd
+git mv test1.gd.uid → olds/test1.gd.uid
+git mv test.tscn → olds/test.tscn
+git mv test-.tscn → olds/test-.tscn
+git mv Players/Marisa → olds/Players/Marisa
+git mv workbench_mcp_server.gd → olds/workbench_mcp_server.gd
+git mv workbench_mcp_server.gd.uid → olds/workbench_mcp_server.gd.uid
+git mv _long.gd → olds/_long.gd
+git mv _long.gd.uid → olds/_long.gd.uid
+git mv _long.tscn → olds/_long.tscn
+git mv _patch16.py → olds/_patch16.py
+git mv _patch17.py → olds/_patch17.py
+git mv _patch18.py → olds/_patch18.py
+git mv _patch20.py → olds/_patch20.py
+git mv _patch31.py → olds/_patch31.py
+git mv _bt2.txt → olds/_bt2.txt
+git mv _r.txt → olds/_r.txt
+git mv bin → olds/bin
+git mv AI_热力图-RET-RETA_人类拟真度分析报告.md → olds/AI_热力图-RET-RETA_人类拟真度分析报告.md
+git mv godot-2d-rpg-main → olds/godot-2d-rpg-main
+git mv godot-copy-all-errors-5ab5055222311666b16982270e1fac051cdd17aa → olds/godot-copy-all-errors-5ab5055222311666b16982270e1fac051cdd17aa
+git mv doc-fetch-resources → olds/doc-fetch-resources
+git mv GDScript/addons/YATI → olds/GDScript/addons/YATI
+git mv map → olds/map
+git mv TH75_0.tiled-project → olds/TH75_0.tiled-project
+git mv TH75_0.tiled-session → olds/TH75_0.tiled-session
+git mv 1blocks.tsx → olds/1blocks.tsx
+git mv item.tsx → olds/item.tsx
+git mv _dis_bench.gd.uid → olds/_dis_bench.gd.uid
+git mv _edmode.gd.uid → olds/_edmode.gd.uid
+git mv _ext_test.gd.uid → olds/_ext_test.gd.uid
+git mv _fcmp.gd.uid → olds/_fcmp.gd.uid
+git mv _pre_revert_arena.gd.uid → olds/_pre_revert_arena.gd.uid
+git mv _pre_revert_bullet.gd.uid → olds/_pre_revert_bullet.gd.uid
+git mv _repcheck.gd.uid → olds/_repcheck.gd.uid
+git mv _settime.gd.uid → olds/_settime.gd.uid
+git mv _sh2.gd.uid → olds/_sh2.gd.uid
+git mv _tb2.gd.uid → olds/_tb2.gd.uid
+git mv _tb3.gd.uid → olds/_tb3.gd.uid
+git mv _tb4.gd.uid → olds/_tb4.gd.uid
+git mv _tb5.gd.uid → olds/_tb5.gd.uid
+git mv _tb6.gd.uid → olds/_tb6.gd.uid
+git mv _tb7.gd.uid → olds/_tb7.gd.uid
+move   debug.log → olds/debug.log
+move   dist → olds/dist
+move   probe → olds/probe
+move   chapter_03 → olds/chapter_03
+move   gameAssetBase/probe → olds/gameAssetBase/probe
+move   gameAssetBase/chara/motion_track → olds/gameAssetBase/chara/motion_track
+move   addons/thx_gamekit/data → olds/addons/thx_gamekit/data
+move   Tools/battle_spell.py → olds/Tools/battle_spell.py
+move   Tools/m120_chapter_host.py → olds/Tools/m120_chapter_host.py
+move   Tools/m120_entops.py → olds/Tools/m120_entops.py
+move   Tools/m120_entops2.py → olds/Tools/m120_entops2.py
+move   Tools/m120_probe2.py → olds/Tools/m120_probe2.py
+move   Tools/m120_probe3.py → olds/Tools/m120_probe3.py
+move   Tools/m120_rename_probe.py → olds/Tools/m120_rename_probe.py
+move   Tools/m120_strip.py → olds/Tools/m120_strip.py
+move   Tools/m120_strip2.py → olds/Tools/m120_strip2.py
+move   Tools/m120_wires.py → olds/Tools/m120_wires.py
+move   Tools/m121_host_probe.py → olds/Tools/m121_host_probe.py
+move   Tools/m121_kernel.py → olds/Tools/m121_kernel.py
+move   Tools/m122_cdf.py → olds/Tools/m122_cdf.py
+move   Tools/m123_multi.py → olds/Tools/m123_multi.py
+move   Tools/m146_field_wires.py → olds/Tools/m146_field_wires.py
+move   Tools/m147_wires.py → olds/Tools/m147_wires.py
+move   Tools/rot_pend_wheels.py → olds/Tools/rot_pend_wheels.py
+move   Tools/spell3slot_ui.py → olds/Tools/spell3slot_ui.py
+move   Tools/spell_page.py → olds/Tools/spell_page.py
+move   Tools/splice_exec.py → olds/Tools/splice_exec.py
+
+写入 olds/olds.md（75 行）

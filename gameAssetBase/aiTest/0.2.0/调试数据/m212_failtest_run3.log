@@ -1,0 +1,4 @@
+BASE ec exit=0 48s fails=0 
+M27 | ec | BE17c | CAUGHT | exit=0 | 47s | restored=OK | fails=2 | 向导「文件夹…」按钮不接通素材库向导
+M28 | ec | BE17d | CAUGHT | exit=0 | 46s | restored=OK | fails=2 | 拖动条写回的数字多带一个 0（2.5→2.50）
+MUT_DONE total=2 caught=2 bad=0

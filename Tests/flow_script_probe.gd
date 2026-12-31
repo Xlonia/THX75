@@ -862,7 +862,7 @@ func _ready() -> void:
 		if str(FlowGraph.query_desc(str((t16_it as Array)[0]))) == "":
 			t16_desc_bad += str((t16_it as Array)[0]) + " "
 	var t16_q_wiz := str(((t16_q["params"] as Array)[0] as Dictionary).get("wizard", "")) == "query"
-	_chk(t16_desc_bad == "" and FlowGraph.QUERY_ITEMS.size() == 26 and t16_q_wiz
+	_chk(t16_desc_bad == "" and FlowGraph.QUERY_ITEMS.size() == 27 and t16_q_wiz ## 【m212】+directc=27
 		and str(((t16_qury["params"] as Array)[0] as Dictionary).get("wizard", "")) == "selector",
 		"FS16g 查询目录 %d 项逐项有说明（缺：%s）；查询/选择器槽=向导" % [FlowGraph.QUERY_ITEMS.size(), t16_desc_bad])
 	## FS16h 否则如果：编译=嵌套 if（数据/执行器零改动）；预览连写 elseif；反编译展平；往返不变
@@ -1222,5 +1222,59 @@ func _ready() -> void:
 	var t18_sr: Dictionary = FlowSignature.params_of("setresource")[1]
 	_chk((t18_sl.get("choices", []) as Array) == ["pp", "spell"] and (t18_sl.get("choices", []) as Array) == (t18_sr.get("choices", []) as Array),
 		"FS18k setloot 资源名称=与 setresource 同一份资源目录下拉（pp／spell）——实得 %s" % str(t18_sl.get("choices", "?")))
+	## ================= 【m212·作者 20261231】FS19 =================
+	## FS19a directc 进查询目录（带说明）与取参目录；clean 弹幕选择器说明提到 spellrange()
+	var t19_dc := ""
+	for t19_it in FlowGraph.QUERY_ITEMS:
+		if str((t19_it as Array)[0]) == "directc":
+			t19_dc = FlowGraph.query_desc("directc")
+	var t19_uby := false
+	for t19_u in FlowGraph.UBY_PARAMS:
+		t19_uby = t19_uby or str((t19_u as Array)[0]) == "directc"
+	_chk(t19_dc.contains("16") and t19_dc.contains("22.5") and t19_uby and str((FlowSignature.params_of("clean")[1] as Dictionary).get("hint", "")).contains("spellrange()"),
+		"FS19a directc=查询目录项（说明含 16 份/22.5°）＋取参目录项；clean 弹幕选择器说明含 spellrange()")
+	## FS19b 弹幕选择器解析：spellrange()/inspellrange=圆+spellrange 标记；可接函数链
+	var t19_s1 := BulletOps.parse_dsel("spellrange()")
+	var t19_s2 := BulletOps.parse_dsel("inspellrange")
+	var t19_s3 := BulletOps.parse_dsel("spellrange().older(30)")
+	var t19_s4 := BulletOps.parse_dsel("radius(80.5).older(30)") ## 【m212 实锤】带小数的半径——此前按 . 拆段被拆坏
+	var t19_s5 := BulletOps.parse_dsel("onami.radius(120)")
+	_chk(str(t19_s1.get("shape", "")) == "circle" and bool(t19_s1.get("spellrange", false)) and str(t19_s2.get("shape", "")) == "circle" \
+		and bool(t19_s3.get("spellrange", false)) and is_equal_approx(float(t19_s3.get("t_min", 0.0)), 30.0) \
+		and is_equal_approx(float(t19_s4.get("r", 0.0)), 80.5) and is_equal_approx(float(t19_s4.get("t_min", 0.0)), 30.0) \
+		and is_equal_approx(float(t19_s5.get("r", 0.0)), 120.0),
+		"FS19b parse_dsel：spellrange()/inspellrange=圆·带 spellrange 标记；函数链 older(30) 共存；带小数半径 radius(80.5) 与裸事件名打头的链照常解析（实得 r=%s）" % str(t19_s4.get("r", "?")))
+	## FS19c 有明确最大值的参数带 range（setspell 序号 1~3）→ 槽元数据透传
+	var t19_ss := FlowGraph.func_params("setspell")
+	var t19_rg: Variant = (t19_ss[2] as Dictionary).get("range", [])
+	_chk(t19_rg is Array and (t19_rg as Array) == [1, 3, 1] and str((t19_ss[2] as Dictionary).get("stype", "")) == "int",
+		"FS19c setspell 序号=带拖动条（range [1,3,1]）；槽带 stype=int——实得 %s" % str(t19_rg))
+	## FS19d 缺省符卡每拍流程：内置=spelltick+clean("", spellrange())；展开成节点图再编译=同一脚本
+	var t19_sc := FlowScriptStore.builtin_spell_tick_default()
+	var t19_ops: Array = t19_sc.ops
+	var t19_nd := FlowScriptStore.spell_tick_default_nodes()
+	var t19_rc := FlowGraph.compile(t19_nd, "spell_tick_default")
+	var t19_rs: FlowScript = t19_rc.get("script")
+	_chk(t19_sc.trigger_fire() == "spelltick" and t19_ops.size() == 1 and str((t19_ops[0] as Dictionary).get("op", "")) == "clean" \
+		and ((t19_ops[0] as Dictionary).get("args", []) as Array) == ["", "spellrange()"] \
+		and t19_rs != null and t19_rs.trigger_fire() == "spelltick" and t19_rs.ops.size() == 1 \
+		and str(((t19_rs.ops[0] as Dictionary).get("args", []) as Array)[1]) == "spellrange()" and (t19_rc.get("errors", PackedStringArray()) as PackedStringArray).is_empty(),
+		"FS19d 缺省符卡每拍流程：内置=spelltick(){clean(\"\", spellrange())}；节点图往返编译一致·零结构错——实得 %s" % str(t19_rc.get("errors", [])))
+	## FS19e 素材库文件夹显示设置（纯函数）：最近祖先优先；未设=显示；按种类分开；过滤；目录树
+	var t19_cfg := {"images": {"": true, "a": false, "a/b/c": true}}
+	var t19_e := ContentFS.asset_dir_effective(t19_cfg, "images", "a") == false \
+		and ContentFS.asset_dir_effective(t19_cfg, "images", "a/b") == false \
+		and ContentFS.asset_dir_effective(t19_cfg, "images", "a/b/c/d") == true \
+		and ContentFS.asset_dir_effective(t19_cfg, "images", "x/y") == true \
+		and ContentFS.asset_dir_effective(t19_cfg, "fonts", "a") == true
+	var t19_fl := ContentFS.asset_dirs_filter(t19_cfg, "images", PackedStringArray(["root.png", "a/1.png", "a/b/2.png", "a/b/c/3.png", "x/y/4.png"]))
+	var t19_tr := ContentFS.asset_dirs_tree(PackedStringArray(["root.png", "a/1.png", "a/b/c/3.png", "a/b/c/d/4.png"]))
+	_chk(t19_e and t19_fl == PackedStringArray(["root.png", "a/b/c/3.png", "x/y/4.png"]) \
+		and (t19_tr as Dictionary).has("") and int(((t19_tr as Dictionary)["a"] as Dictionary)["n"]) == 1 \
+		and ((t19_tr as Dictionary)[""] as Dictionary)["kids"] == ["a"] \
+		and ((t19_tr as Dictionary)["a/b"] as Dictionary)["kids"] == ["a/b/c"],
+		"FS19e 素材库文件夹显示：最近祖先设置优先·未设=显示·按种类分开；过滤与目录树——实得 %s" % str(t19_fl))
+	## FS19f olds/ 隔离区在内容根扫描跳过表里
+	_chk(ContentFS.RESOURCE_SKIP_DIRS.has("olds"), "FS19f olds/=隔离区在 RESOURCE_SKIP_DIRS 里")
 	print("FLOWSCRIPT_DONE fails=%d" % _fails.size())
 	get_tree().quit(1 if _fails.size() > 0 else 0)
