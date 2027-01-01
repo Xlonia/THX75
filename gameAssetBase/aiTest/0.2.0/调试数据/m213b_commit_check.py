@@ -31,6 +31,7 @@ CHECKS = {
 	"th75c": dict(repo=TH75, added=["收尾验证记录", "4f16c0f", "52c8231", "m213b_close_verify", "CLOSE_VERIFY_DONE ed_th75=True ed_kit=True ed_fresh=True", "KIT_OK", "EDT_OK", "ENT_OK", "FLOW_OK", "EXT_FAIL 4", "godot_ai_workbench", "推送后复跑", "浅克隆", "三仓=", "m213b 收尾验证汇总", "三十二、m213b 批", "过程失误补记第 11 条", "没覆盖到的四项", "d7bb1ccff33c", "1087 文件", "13 条全被抓"], absent=[], count=[]),
 	"th75c2": dict(repo=TH75, added=["f14c7c0", "4f16c0f", "52c8231", "纯文档回填"], absent=[], count=[]),
 	"th75c3": dict(repo=TH75, added=["kit_probe_wrapper", "_redirect_table", "PRIVATES_OVERRIDE", "_wrap_privates.csv", "mtime_all", "MTIME_AFTER", "mtime_touched=1", "m213b_privates_guard", "GUARD_CAUGHT", "GUARD_CLEAN", "m213b_guard_mut", "privates_redirect_removed", "RESTORED=True", "4d1cea286c8", "六之二", "thx_kernel_cfg.json", "_load_package", "import_csv_text", "8a2f69d8"], absent=[], count=[]),
+	"th75c4": dict(repo=TH75, added=["d6b21d2", "f62c597", "52c8231", "mtime_touched=1", "纯文档回填"], absent=[], count=[]),
 }
 key = sys.argv[1] if len(sys.argv) > 1 else "kit"
 repo, cfg = CHECKS[key]["repo"], CHECKS[key]

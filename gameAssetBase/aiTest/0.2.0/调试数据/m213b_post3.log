@@ -1,0 +1,10 @@
+flow_script_probe EXIT=0 FLOWSCRIPT_DONE fails=0 脚本错误=0
+flow_mount_probe EXIT=0 FLOWMOUNT_DONE fails=0 脚本错误=0
+flow_runtime_probe EXIT=0 FLOWRUNTIME_DONE fails=0 脚本错误=0
+editor_closure_probe EXIT=0 EC_OK 脚本错误=0
+GUARD_RC=0  privates.csv md5=8a2f69d8
+th75 d6b21d2 编辑器模式 EXIT=0  SCRIPT/Parse 错误=0  ERROR 行=10（来源不是 godot_ai_workbench 的 0）
+EDT GUARD_CLEAN []
+KIT GUARD_CLEAN []
+ENT GUARD_CLEAN []
+EXT GUARD_CLEAN []
