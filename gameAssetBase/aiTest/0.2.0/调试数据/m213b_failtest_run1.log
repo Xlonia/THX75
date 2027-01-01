@@ -1,0 +1,17 @@
+BASE ec exit=0 36s fails=0 
+M01 | ec | BE18 | CAUGHT | exit=0 | 36s | restored=OK | fails=2 | rotate_offset 滑块范围退回 AI 自定的 -π~π
+M02 | ec | BE18 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | alarm_shader_alpha 滑块范围退回 0~1
+M03 | ec | BE18 | MISSED | exit=0 | 35s | restored=OK | fails=0 | 色板 RGB 上限退回 255 | scr=none
+M04 | ec | BE18 | CAUGHT | exit=0 | 36s | restored=OK | fails=3 | 命题槽旁不挂勾选框
+M05 | ec | BE23 | CAUGHT | exit=0 | 36s | restored=OK | fails=2 | 勾选框锁定判据恒为可点（0.85/命题也能被勾选覆盖）
+M06 | ec | BE23 | CAUGHT | exit=0 | 36s | restored=OK | fails=2 | 框空时勾选框被锁
+M07 | ec | BE23 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 勾选后只改输入框、不收集进事件
+M08 | ec | BE23 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 勾选写反（勾=0、取消=1）
+M09 | ec | BE23 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 勾选状态不随文本（填 0 也显示已勾）
+M10 | ec | BE23 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 打字时不实时解锁/上锁
+M11 | ec | BE24 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 激光绘制又乘了一遍未换算的 alarm_shader_alpha（原缺陷复活）
+M12 | ec | BE24 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | current_alpha_01 预警期漏换算（0~256 直接乘）
+M13 | ec | BE24 | CAUGHT | exit=0 | 36s | restored=OK | fails=2 | 预警期判定反了（预警后才变透明）
+MUT_DONE total=13 caught=12 bad=1
+  BAD: M03 | ec | BE18 | MISSED | exit=0 | 35s | restored=OK | fails=0 | 色板 RGB 上限退回 255 | scr=none
+FAILTEST_RC=0

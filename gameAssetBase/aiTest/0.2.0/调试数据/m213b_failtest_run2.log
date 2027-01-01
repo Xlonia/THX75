@@ -1,0 +1,3 @@
+BASE ec exit=0 37s fails=0 
+M03 | ec | BE21 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 色板 RGB 上限退回 255
+MUT_DONE total=1 caught=1 bad=0

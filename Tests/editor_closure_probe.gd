@@ -1820,11 +1820,13 @@ func _bb_m210(fails: int) -> int:
 	var le18: LineEdit = ed2._widgets.get("rate", null) as LineEdit
 	var hs18: HSlider = null
 	var be18: bool = keys_ok and (pr.get("rate", []) as Array) == [0.0, 1.0, 0.01] and float((pr.get("rotate_range", []) as Array)[1]) > 3.1415 and float((pr.get("rotate_range", []) as Array)[1]) < 3.1417 \
-		and (pr.get("alpha", []) as Array) == [0.0, 256.0, 1.0] and (pr.get("hue", []) as Array) == [-256.0, 256.0, 1.0] and float((pr.get("rotate_offset", []) as Array)[0]) < 0.0
+		and (pr.get("alpha", []) as Array) == [0.0, 256.0, 1.0] and (pr.get("hue", []) as Array) == [-256.0, 256.0, 1.0] \
+		and (pr.get("rotate_offset", []) as Array)[0] == 0.0 and float((pr.get("rotate_offset", []) as Array)[1]) > 3.1415 \
+		and (pr.get("alarm_shader_alpha", []) as Array) == [0.0, 256.0, 1.0] ## 【m213b】范围以《数据类型一览.csv》为准（上版 rotate_offset 自定 -π~π·alarm 误取 0~1 已更正）
 	var n18_sl := 0 ## 通用页里挂在输入框下的滑块个数（rate/pattern/rotate_range/rotate_offset/alpha/hue/saturation=7）
 	for k18b in pr.keys():
 		var w18: Variant = ed2._widgets.get(k18b, null)
-		if w18 is LineEdit: ## 两种形态：gate 行=输入框直接在竖排容器下；expr 行=输入框先和「参/运」按钮横排、再进竖排容器
+		if w18 is LineEdit: ## 【m213b】gate 行也进了「参/运」横排（勾选框在其旁）：输入框先横排、再进竖排容器；按父/祖父里找竖排
 			var p18: Node = (w18 as LineEdit).get_parent()
 			var c18: Node = p18 if p18 is VBoxContainer else (p18.get_parent() if p18 != null else null)
 			if c18 is VBoxContainer and c18.get_child_count() == 2 and (c18.get_child(1) as Object) is HSlider:
@@ -1832,6 +1834,8 @@ func _bb_m210(fails: int) -> int:
 				if str(k18b) == "rate":
 					hs18 = c18.get_child(1) as HSlider
 	be18 = be18 and n18_sl == 7 and hs18 != null
+	var gc18: Node = le18.get_parent() if le18 != null else null
+	be18 = be18 and gc18 is HBoxContainer and gc18.get_child_count() == 4 and (gc18.get_child(3) as Object) is CheckBox ## 【m213b】rate 行=输入框+参+运+勾选框 同一横排（不新开一行）
 	if be18:
 		be18 = not hs18.editable and hs18.min_value == 0.0 and hs18.max_value == 1.0 ## 留空=锁定
 		le18.text = "rate*2"
@@ -1861,6 +1865,77 @@ func _bb_m210(fails: int) -> int:
 	if not (be18 and be18l):
 		fails += 1
 		print("EC_FAIL: BE18 事件表单滑块（范围表 %d·键齐 %s·滑块 %d·激光 %s·rate=%s·留空锁/公式锁/数字解锁定位/拖动写回）" % [pr.size(), str(keys_ok), n18_sl, str(be18l), str(ev18.rate)])
+	## BE23【m213b·作者 20270101"布尔值的参数那里也可以在旁边加一个勾选框……直接放在两个按钮的旁边而不新开一行，
+	##       勾选框也应该在填写非 true 和 false 的命题时被锁定"】命题槽（rate/pattern）旁的小勾选框：
+	##       空=未勾·可点；1=已勾·可点；0=未勾·可点；0.85/表达式=锁定；勾=写 "1" 并收集；取消=写 "0"；打字实时切换
+	var ev23 := DanmakuEventData.new()
+	ev23.event_name = "be23_ev"
+	ev23.tag = "IsDanmakuRegular"
+	var ev23_arr: Array[DanmakuEventData] = [ev23]
+	ed2.events = ev23_arr
+	ed2.selected_idx = 0
+	ed2._build_tabs(ev23)
+	var le23: LineEdit = ed2._widgets.get("rate", null) as LineEdit
+	var gc23: CheckBox = (le23.get_parent().get_child(3)) as CheckBox if (le23 != null and le23.get_parent() is HBoxContainer and le23.get_parent().get_child_count() >= 4) else null
+	var be23: bool = gc23 != null and gc23 is CheckBox
+	var n23 := ""
+	if be23:
+		be23 = not gc23.disabled and not gc23.button_pressed ## 空=可点·未勾
+		n23 += "a(空)=%s/%s " % [str(gc23.disabled), str(gc23.button_pressed)]
+		le23.text = "0.85"
+		le23.text_changed.emit("0.85")
+		be23 = be23 and gc23.disabled and not gc23.button_pressed ## 概率数字=锁定
+		n23 += "b(0.85)=%s/%s " % [str(gc23.disabled), str(gc23.button_pressed)]
+		le23.text = "t>3"
+		le23.text_changed.emit("t>3")
+		be23 = be23 and gc23.disabled ## 命题=锁定
+		n23 += "c(命题)=%s " % str(gc23.disabled)
+		le23.text = "1"
+		le23.text_changed.emit("1")
+		be23 = be23 and not gc23.disabled and gc23.button_pressed ## 1=可点·已勾
+		n23 += "d(1)=%s/%s " % [str(gc23.disabled), str(gc23.button_pressed)]
+		gc23.button_pressed = false ## 取消勾选=写 "0" 并收集
+		be23 = be23 and le23.text == "0" and is_equal_approx(ev23.rate, 0.0) and ev23.rate_specified and ev23.rate_s == ""
+		n23 += "e(取消→%s·rate=%s) " % [le23.text, str(ev23.rate)]
+		le23.text = ""
+		le23.text_changed.emit("")
+		be23 = be23 and not gc23.disabled and not gc23.button_pressed
+		gc23.button_pressed = true ## 空→勾=写 "1"
+		be23 = be23 and le23.text == "1" and is_equal_approx(ev23.rate, 1.0)
+		n23 += "f(空→勾→%s) " % le23.text
+		le23.text = "0.85"
+		le23.text_changed.emit("0.85")
+		var keep23: String = le23.text
+		var was23: bool = gc23.button_pressed
+		gc23.button_pressed = not was23 ## 锁定态：控件 disabled，程序改 button_pressed 不应触发写回
+		be23 = be23 and le23.text == keep23 and (ed2._gate_check_unlocked("0.85") == false) and ed2._gate_check_unlocked("") and ed2._gate_check_unlocked("1") and ed2._gate_check_unlocked("0") and ed2._gate_check_unlocked("1.0") and not ed2._gate_check_unlocked("true")
+		n23 += "g(锁定态点击→%s) " % le23.text
+	ed2.events = ev18_saved
+	ed2.selected_idx = sel18_saved
+	if sel18_saved >= 0 and sel18_saved < ed2.events.size():
+		ed2._build_tabs(ed2.events[sel18_saved]) ## 表单还回作者的真实事件
+	if not be23:
+		fails += 1
+		print("EC_FAIL: BE23 命题槽小勾选框（%s）" % n23)
+	## BE24【m213b】激光预警期不透明度只乘一遍且按 0~256 量纲：current_alpha_01 已含 asa_now/256；宿主 draw_bullets 不再另乘未换算的 alarm_shader_alpha
+	var b24 := Bullet.new()
+	b24.ev = DanmakuEventData.new()
+	b24.ev.tag = DanmakuEventData.TAG_LASER
+	b24.ev.alarm_shader_alpha = 128.0
+	b24.alarm_now = 90.0
+	b24.asa_now = 128.0
+	b24.alpha_now = 256.0
+	b24.t = 10.0
+	var a24_alarm: float = b24.current_alpha_01()
+	b24.t = 95.0
+	var a24_after: float = b24.current_alpha_01()
+	var src24: String = (load("res://addons/thxgamekit/kit/addons/keshinozo/versus/battle_arena.gd") as Script).source_code
+	var be24: bool = is_equal_approx(a24_alarm, 0.5) and is_equal_approx(a24_after, 1.0) \
+		and src24.count("c.a *= bl.ev.alarm_shader_alpha") == 0 ## 预警期=alpha/256 × asa/256=0.5；预警后=1.0；宿主不再另乘
+	## b24 是 RefCounted（Bullet）——不手动 free（会报 Attempted to free a RefCounted object），离开作用域自动释放
+	if not be24:
+		fails += 1
+		print("EC_FAIL: BE24 激光预警透明度量纲（预警期 %s 应 0.5·预警后 %s 应 1.0·宿主另乘 %d）" % [str(a24_alarm), str(a24_after), src24.count("c.a *= bl.ev.alarm_shader_alpha")])
 	## BE19【m213】节点图行内编辑器与检查器的滑条同一条锁定规则：空值/公式=锁，打字成数字=实时解锁
 	var n19: Dictionary = FlowGraph.make_node("func", Vector2(60, 200), "be19_f")
 	FlowGraph.set_op(n19, "setspell")
@@ -1973,9 +2048,20 @@ func _bb_m210(fails: int) -> int:
 	bf_hs.free()
 	bf_le.free()
 	ed2.selected_idx = sel21
+	## 【m213b】真实窗口的滑块范围（失误测试 M03 首轮漏抓——此前没有断言查建窗时的 max_value）：
+	## 建窗→三个通道滑块 0~256 步长 1（数据类型一览：color_r/g/b=[0,256]）→关窗。headless 下 PopupPanel 不显示
+	ed2.selected_idx = -1
+	ed2._open_bface_popup()
+	var n21r := 0
+	for sl21 in ed2._bf_sliders:
+		if sl21 is HSlider and (sl21 as HSlider).min_value == 0.0 and (sl21 as HSlider).max_value == 256.0 and (sl21 as HSlider).step == 1.0:
+			n21r += 1
+	be21 = be21 and n21r == 3 and ed2._bf_sliders.size() == 3
+	ed2._close_bface_popup()
+	ed2.selected_idx = sel21
 	if not be21:
 		fails += 1
-		print("EC_FAIL: BE21 色板 B 面滑块锁定（%s）" % n21)
+		print("EC_FAIL: BE21 色板 B 面滑块锁定（%s·真实窗口范围 0~256 的滑块 %d/3）" % [n21, n21r])
 	## BE22【m213】源码核对：编辑器与标题画面里弹系统窗口只剩 _shell_open 助手本体一处 OS.shell_open，各调用点都走助手
 	var ed_src: String = (ed2.get_script() as Script).source_code
 	var tm_src: String = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/title_menu.gd") as Script).source_code

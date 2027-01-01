@@ -1,0 +1,15 @@
+=== addons/keshinozo/versus/battle_arena.gd  (-1 / +2)
+   -···c.a *= bl.ev.alarm_shader_alpha
+=== addons/thx_gamekit/editor/danmaku_editor.gd  (-6 / +46)
+   -## 只写"单位弧度"——按周期取 -π~π（AI 定，可改）。没列的数值字段（speed/dmg/acc/像素类…）没有上界，不设滑块
+   -·"rotate_offset": [-3.1415927, 3.1415927, 0.005],
+   -·"alarm_shader_alpha": [0.0, 1.0, 0.01],
+   -··sl.max_value = 255
+   -··if row[2] == "expr" or row[2] == "expr_num":
+   -··_widgets[key] = w if not (row[2] == "expr" or row[2] == "expr_num") else w.get_child(0)
+=== addons/thx_gamekit/core/danmaku/bullet_runtime.gd  (-0 / +0)
+=== Tests/editor_closure_probe.gd  (-3 / +89)
+   -··and (pr.get("alpha", []) as Array) == [0.0, 256.0, 1.0] and (pr.get("hue", []) as Array) == [-256.0, 256.0, 1.0] and float((pr.get("rotate_offset", []) as Array)[0]) < 0.0
+   -··if w18 is LineEdit: ## 两种形态：gate 行=输入框直接在竖排容器下；expr 行=输入框先和「参/运」按钮横排、再进竖排容器
+   -··print("EC_FAIL: BE21 色板 B 面滑块锁定（%s）" % n21)
+被删行合计 10
