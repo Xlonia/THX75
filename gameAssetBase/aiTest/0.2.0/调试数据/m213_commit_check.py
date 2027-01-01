@@ -53,9 +53,14 @@ CHECKS = {
 		"三十一、m213 批", "裁定落实", "复核落实", "排期调整", "THXGameKit与THX75项目代码梗概",
 		"m213_failtest", "m213_regression", "m213_diffcheck", "m213_spell_migrate", "m213_commit_check",
 	], absent=[], count=[]),
-	# th75 第三笔＝收尾验证记录：标识符全部取自该提交说明里的断言，在暂存内容（专案验证节＋全点清单验证行＋日志）里逐条 grep
+	# th75 第二笔＝收尾验证记录：标识符全部取自该提交说明里的断言，在暂存内容（专案验证节＋全点清单验证行＋梗概＋日志）里逐条 grep
 	"th75c": dict(repo=TH75, added=[
-		"CLOSE_PLACEHOLDER",
+		"151 条被删行", "10 个改动脚本", "32 条全被抓", "21/21 全绿", "33fa044873ca", "1035 文件", "4132f126",
+		"CLOSE_VERIFY_DONE", "godot_ai_workbench", "project.godot.standalone 在库", "三仓", "bf075b5", "08838a9",
+		"KIT_OK", "EDT_OK", "ENT_OK", "FLOW_OK", "EXT_FAIL 4",
+		"FLOWSCRIPT_DONE fails=0", "FLOWMOUNT_DONE fails=0", "FLOWRUNTIME_DONE fails=0", "EC_OK",
+		"没覆盖到的", "value_changed", "xlonia_verses", "m213_close_verify", "m213_export_chat.py", "m213_dbcopy.py",
+		"kit 36 条", "th75 38 条", "对话存档", "未入库",
 	], absent=[], count=[]),
 }
 key = sys.argv[1] if len(sys.argv) > 1 else "kit"

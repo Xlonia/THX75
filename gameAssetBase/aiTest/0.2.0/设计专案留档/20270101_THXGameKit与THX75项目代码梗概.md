@@ -240,7 +240,7 @@
 ## 九、改动前必读（禁区索引；全文见 kit `docs/CRITICAL-AREAS.md`）
 
 1. **`project.godot`（两仓各自）★最高危★**：注释符只准 `;`；`enabled` 插件条目必须 `res://` 全路径；autoload／主场景段任何改动＝整工程风险，改后必跑 `--quit-after` 启动验证；单行 read-modify-write 禁令（read→变量→write 分步＋回读）。
-2. **裸嵌套侧／恒在位独立副本**：th75 内 kit 的 `project.godot` 必须不存在（`project.godot.standalone` 在位且不入库）；独立副本的 `project.godot` 与 `project.godot.standalone` 都在位。副本 pull/stash/checkout 后三查。
+2. **裸嵌套侧／恒在位独立副本**：th75 内 kit 的 `project.godot` 必须不存在（kit 仓树永无 `project.godot`——被 `.gitignore` 忽略；`project.godot.standalone` 在库，自 m128c／`81ac919` 起）；独立副本的 `project.godot`（在位且被忽略的本地文件）与 `project.godot.standalone` 都在位。副本 pull/stash/checkout 后三查：`project.godot` 在位／`standalone` 在库且内容未被改动／类缓存重建。
 3. **类与全局类**：内核与插件不得同名 `class_name`；`@tool` 内核 `preload` 禁字面量路径（用类名直引）；强类型推断链在编辑器扫描期会爆；autoload（`THXKit`／`GameGlobals`）在 `@tool` 编辑器态不存在——引用处判空。
 4. **渲染与场景**：`Window`／`FileDialog` 挂编辑器自身不挂 root（否则 change_scene 后永生残留空转烧帧）；`project.godot` 的 vsync／low_processor 显式设置保留；lambda 内变量不得与外层函数域同名。
 5. **流程铁律**：任何 `SCRIPT ERROR` 不当噪声；双副本双验证；探针新增文件后 `--import` 重建；smoke 的每一条 FAIL 都要追查。
@@ -252,6 +252,7 @@
 ## 十、文档现状提示（以仓库现状为准）
 
 - kit `README.md`"文件结构"一节仍是 0.0.9 内核化之前的平铺布局（`addons/thx_gamekit/danmaku/...`、四列 `spell.csv`），与现状（`core/`＋`editor/`＋`shaders/`＋`data/`、五列 `spell.csv`）不符；"状态"一节停在实体底座 v0。
+- kit `docs/CRITICAL-AREAS.md` 第二节写"standalone 文件不入库（git rm --cached 重申）"——这是 m128c（2026-11-26，提交 `81ac919`）之前的口径；现行事实＝`project.godot.standalone` **入库**（m128c 起有意保留在库），kit 仓树**永无** `project.godot`（被 `.gitignore` 忽略）；独立副本的 `project.godot` 在位且被忽略。第九节按现行事实写。
 - kit `docs/INTEGRATION.md` 写"当前 0.0.9"与 MIT License；记忆档记 kit LICENSE 已换知楹许可 v1.0（以仓库 `LICENSE` 为准）。
 - th75 `scenes/ex_placeholder.tscn`／`story_placeholder.tscn` 引用的 `res://scripts/ui/placeholder_scene.gd` 在 th75 内不存在（实际脚本是 kit `keshinozo/ui/placeholder_scene.gd`）——占位场景，未实装。
 - 以上是否回改 README 由作者定；本文不替作者改他的说明文档。

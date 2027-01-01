@@ -1,0 +1,19 @@
+m213 收尾验证汇总（由脚本从日志提取；退出码为运行时记录）
+[th75 08838a9 编辑器模式 --quit-after 200] OK EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=10（其中非 godot_ai_workbench/plugin.gd:92 的 0） 行数=72 17s
+[独立副本 bf075b5 编辑器模式 --quit-after 200] OK EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=0（其中非 godot_ai_workbench/plugin.gd:92 的 0） 行数=56 8s
+[新克隆] 第 1 次（整仓）rc=128 62s——
+[新克隆] 第 2 次（整仓）rc=0 3s
+[新克隆] clone rc=0 head=bf075b5（远端 origin/main 应=独立副本 HEAD）
+[kit 新克隆 bf075b5 编辑器模式 --quit-after 200] OK EXIT=0  SCRIPT/Parse/ConfigFile 错误=0  ERROR 行=0（其中非 godot_ai_workbench/plugin.gd:92 的 0） 行数=18 9s
+[新克隆 kit_smoke] rc=0 PASS=4 FAIL=0 1s  KIT_OK
+[新克隆 editor_smoke] rc=0 PASS=13 FAIL=0 6s  EDT_OK
+[新克隆 entity_smoke] rc=0 PASS=5 FAIL=0 1s  ENT_OK
+[新克隆 ext_smoke] rc=1 PASS=1 FAIL=4 1s  EXT_FAIL 4
+    PASS/FAIL 明细: FAIL Th75BulletHot 装载 | FAIL Th75MotionHot 装载 | FAIL Th75BulletHashCpp 装载 | FAIL Th75BulletSetup 装载 | PASS DanmakuExpr 常量求值（62.0）
+[新克隆 flow_probe] rc=0 PASS=0 FAIL=0 1s  FLOW_OK（A 选择器 5 断言+B reflex+C inverse+D 往返）
+[推送后复跑 flow_script_probe] EXIT=0  FLOWSCRIPT_DONE fails=0
+[推送后复跑 flow_mount_probe] EXIT=0  FLOWMOUNT_DONE fails=0
+[推送后复跑 flow_runtime_probe] EXIT=0  FLOWRUNTIME_DONE fails=0
+[推送后复跑 editor_closure_probe] EXIT=0  EC_OK
+三仓= kit=bf075b5 th75=08838a9 独立副本=bf075b5
+CLOSE_VERIFY_DONE ed_th75=True ed_kit=True ed_fresh=True
