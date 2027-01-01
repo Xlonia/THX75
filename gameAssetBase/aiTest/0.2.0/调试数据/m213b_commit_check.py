@@ -28,7 +28,7 @@ CHECKS = {
 		"三十二、m213b 批", "渲染图", "数据类型一览", "m213b_failtest", "m213b_regression", "m213b_diffcheck", "m213b_commit_check",
 		"m213b_export_batches", "m213b_mtable", "m213b_dbcopy", "_mtable.txt",
 	], absent=[], count=[]),
-	"th75c": dict(repo=TH75, added=["CLOSE_PLACEHOLDER"], absent=[], count=[]),
+	"th75c": dict(repo=TH75, added=["收尾验证记录", "4f16c0f", "52c8231", "m213b_close_verify", "CLOSE_VERIFY_DONE ed_th75=True ed_kit=True ed_fresh=True", "KIT_OK", "EDT_OK", "ENT_OK", "FLOW_OK", "EXT_FAIL 4", "godot_ai_workbench", "推送后复跑", "浅克隆", "三仓=", "m213b 收尾验证汇总", "三十二、m213b 批", "过程失误补记第 11 条", "没覆盖到的四项", "d7bb1ccff33c", "1087 文件", "13 条全被抓"], absent=[], count=[]),
 }
 key = sys.argv[1] if len(sys.argv) > 1 else "kit"
 repo, cfg = CHECKS[key]["repo"], CHECKS[key]
