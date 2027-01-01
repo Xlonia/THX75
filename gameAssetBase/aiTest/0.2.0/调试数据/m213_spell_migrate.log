@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[THXKit] 内容域注册：keshinozo → ["arrange"]
+content_root=D:/Hyomumoene/game/th75/
+probe_context=true（本工具绕过编辑器工作集落盘，直接写——一次性迁移）
+spell.csv 解析 4 行
+OK spell_classical：clean|inspellrange; → 挂载 spell_classical_tick（gameAssetBase/scripts/spell_classical_tick.script.json）
+OK spell_classical_n：clean|inspellrange; → 挂载 spell_classical_n_tick（gameAssetBase/scripts/spell_classical_n_tick.script.json）
+OK spell_classical_s：clean|inspellrange; → 挂载 spell_classical_s_tick（gameAssetBase/scripts/spell_classical_s_tick.script.json）
+spell.csv 已回写
+MIGRATE_DONE changed=true

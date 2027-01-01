@@ -1746,8 +1746,13 @@ func _bb_m210(fails: int) -> int:
 	ng.set_nodes([f1])
 	var rg1: Variant = ((f1["params"] as Array)[2] as Dictionary).get("range", [])
 	var box: Rect2 = ng._edit_rect(f1, ng._param_slot_rect(f1, 2))
-	var sl: Dictionary = ng._slider_at(Vector2(box.position.x + 4.0 + (box.size.x - 8.0) * 0.5, box.end.y - 3.0))
-	be17d = be17d and rg1 is Array and (rg1 as Array) == [1, 3, 1] and str(sl.get("id", "")) == "be17_f1" and int(sl.get("pi", -1)) == 2
+	var sbar_p := Vector2(box.position.x + 4.0 + (box.size.x - 8.0) * 0.5, box.end.y - 3.0)
+	var sl_locked0: Dictionary = ng._slider_at(sbar_p) ## 【m213·作者 20270101】槽留空=滑块锁定→按在细轨上不接管（交给打字）
+	((f1["params"] as Array)[2] as Dictionary)["value"] = "a+1"
+	var sl_lockedf: Dictionary = ng._slider_at(sbar_p) ## 公式=锁定
+	((f1["params"] as Array)[2] as Dictionary)["value"] = "2"
+	var sl: Dictionary = ng._slider_at(sbar_p) ## 纯数字=解锁
+	be17d = be17d and sl_locked0.is_empty() and sl_lockedf.is_empty() and rg1 is Array and (rg1 as Array) == [1, 3, 1] and str(sl.get("id", "")) == "be17_f1" and int(sl.get("pi", -1)) == 2
 	ng.set("_slider_edit", sl)
 	ng.call("_slider_move", Vector2(box.end.x - 4.0, box.end.y))
 	var v_hi: String = str(((f1["params"] as Array)[2] as Dictionary).get("value", ""))
@@ -1778,26 +1783,228 @@ func _bb_m210(fails: int) -> int:
 	if not be17d:
 		fails += 1
 		print("EC_FAIL: BE17d 节点图拖动条（%s→%s）／追溯（%s%s%s）" % [v_lo, v_hi, str(traced), str(traced2), str(traced3)])
-	## BE17e 逻辑工作区脚本列表列出「缺省·符卡每拍（内置）」；载入=内置流程的节点图；编译回同一脚本
+	## BE17e【m213·作者 20270101 更正】脚本列表不再有「缺省·符卡每拍（内置）」项（符卡消弹=符卡数据挂 spelltick→clean 脚本）
 	ed2._ng_script_name = ""
-	ed2._refresh_ng_scripts("spell_tick_default")
-	var be17e: bool = not FlowScriptStore.exists("spell_tick_default")
-	var pick_i := -1
+	ed2._refresh_ng_scripts("")
+	var be17e: bool = true
 	for i in ed2._ng_flow_pick.item_count:
-		if str(ed2._ng_flow_pick.get_item_metadata(i)) == "spell_tick_default":
-			pick_i = i
-	be17e = be17e and pick_i >= 0 and ed2._ng_flow_pick.get_item_text(pick_i).contains("缺省·符卡每拍") and ed2._ng_flow_pick.selected == pick_i
-	be17e = be17e and ed2._ng_load_script("spell_tick_default")
-	var cmp_d: Dictionary = FlowGraph.compile(ed2._ng.nodes, "spell_tick_default")
-	var sc_d: FlowScript = cmp_d.get("script")
-	be17e = be17e and str(ed2._ng_script_name) == "spell_tick_default" and ed2._ng.nodes.size() >= 2 \
-		and sc_d != null and sc_d.trigger_fire() == "spelltick" and sc_d.ops.size() == 1 \
-		and str(((sc_d.ops[0] as Dictionary).get("args", []) as Array)[1]) == "spellrange()"
+		if str(ed2._ng_flow_pick.get_item_text(i)).contains("缺省·符卡每拍") or str(ed2._ng_flow_pick.get_item_metadata(i)) == "spell_tick_default":
+			be17e = false
+	be17e = be17e and not ed2._ng_load_script("spell_tick_default")
 	ed2._ng_script_name = sb_name
 	ed2._refresh_ng_scripts(sb_name)
 	if not be17e:
 		fails += 1
-		print("EC_FAIL: BE17e 缺省·符卡每拍（列表项/载入节点图/编译回 spelltick+clean(\"\",spellrange())）")
+		print("EC_FAIL: BE17e 脚本列表不应再有「缺省·符卡每拍（内置）」项／spell_tick_default 不应可载入")
+	## BE18【m213·作者 20270101"有特定最小值和最大值的数据类型都应该可以被滑块调整……当填入公式后、
+	##       填写数据为空前建议将滑块锁定"】事件表单：范围表 8 个字段全在 schema 里；通用页 7 个滑块；
+	##       留空=锁定·公式=锁定·纯数字=解锁且滑块定位且不改写原文本·超范围停在端点·拖动=写回并收集进事件；激光事件有 alarm_shader_alpha 滑块
+	var cm18: Dictionary = (ed2.get_script() as Script).get_script_constant_map()
+	var keys18 := {}
+	for r18 in ((cm18.get("SCHEMA_COMMON", []) as Array) + (cm18.get("SCHEMA_COLOR", []) as Array) + ((cm18.get("SCHEMA_BY_TAG", {}) as Dictionary).get("IsDanmakuLaser", []) as Array)):
+		keys18[str((r18 as Array)[0])] = true
+	var pr: Dictionary = ed2.PARAM_RANGES
+	var keys_ok: bool = pr.size() == 8
+	for k18 in pr.keys():
+		if not keys18.has(str(k18)):
+			keys_ok = false
+	var ev18_saved: Array = ed2.events
+	var sel18_saved: int = ed2.selected_idx
+	var ev18 := DanmakuEventData.new()
+	ev18.event_name = "be18_ev"
+	ev18.tag = "IsDanmakuRegular"
+	var ev18_arr: Array[DanmakuEventData] = [ev18] ## events 是类型化数组——赋普通数组会运行时报错
+	ed2.events = ev18_arr
+	ed2.selected_idx = 0
+	ed2._build_tabs(ev18)
+	var le18: LineEdit = ed2._widgets.get("rate", null) as LineEdit
+	var hs18: HSlider = null
+	var be18: bool = keys_ok and (pr.get("rate", []) as Array) == [0.0, 1.0, 0.01] and float((pr.get("rotate_range", []) as Array)[1]) > 3.1415 and float((pr.get("rotate_range", []) as Array)[1]) < 3.1417 \
+		and (pr.get("alpha", []) as Array) == [0.0, 256.0, 1.0] and (pr.get("hue", []) as Array) == [-256.0, 256.0, 1.0] and float((pr.get("rotate_offset", []) as Array)[0]) < 0.0
+	var n18_sl := 0 ## 通用页里挂在输入框下的滑块个数（rate/pattern/rotate_range/rotate_offset/alpha/hue/saturation=7）
+	for k18b in pr.keys():
+		var w18: Variant = ed2._widgets.get(k18b, null)
+		if w18 is LineEdit: ## 两种形态：gate 行=输入框直接在竖排容器下；expr 行=输入框先和「参/运」按钮横排、再进竖排容器
+			var p18: Node = (w18 as LineEdit).get_parent()
+			var c18: Node = p18 if p18 is VBoxContainer else (p18.get_parent() if p18 != null else null)
+			if c18 is VBoxContainer and c18.get_child_count() == 2 and (c18.get_child(1) as Object) is HSlider:
+				n18_sl += 1
+				if str(k18b) == "rate":
+					hs18 = c18.get_child(1) as HSlider
+	be18 = be18 and n18_sl == 7 and hs18 != null
+	if be18:
+		be18 = not hs18.editable and hs18.min_value == 0.0 and hs18.max_value == 1.0 ## 留空=锁定
+		le18.text = "rate*2"
+		le18.text_changed.emit("rate*2")
+		be18 = be18 and not hs18.editable ## 公式=锁定
+		le18.text = "0.5"
+		le18.text_changed.emit("0.5")
+		be18 = be18 and hs18.editable and is_equal_approx(hs18.value, 0.5) and le18.text == "0.5" ## 纯数字=解锁·滑块定位·原文本没被改写
+		hs18.value = 0.75
+		be18 = be18 and le18.text == "0.75" and is_equal_approx(ev18.rate, 0.75) and ev18.rate_specified ## 拖动=写回输入框并收集进事件
+		le18.text = "3"
+		le18.text_changed.emit("3")
+		be18 = be18 and hs18.editable and is_equal_approx(hs18.value, 1.0) and le18.text == "3" ## 超范围：解锁·滑块停在端点·文本不动
+		le18.text = ""
+		le18.text_changed.emit("")
+		be18 = be18 and not hs18.editable ## 清空=重新上锁
+	var ev18l := DanmakuEventData.new()
+	ev18l.event_name = "be18_laser"
+	ev18l.tag = "IsDanmakuLaser"
+	var ev18l_arr: Array[DanmakuEventData] = [ev18l]
+	ed2.events = ev18l_arr
+	ed2._build_tabs(ev18l)
+	var wl18: Variant = ed2._widgets.get("alarm_shader_alpha", null)
+	var be18l: bool = wl18 is LineEdit and (wl18 as LineEdit).get_parent() is VBoxContainer and ((wl18 as LineEdit).get_parent().get_child(1) as Object) is HSlider
+	ed2.events = ev18_saved
+	ed2.selected_idx = sel18_saved
+	if not (be18 and be18l):
+		fails += 1
+		print("EC_FAIL: BE18 事件表单滑块（范围表 %d·键齐 %s·滑块 %d·激光 %s·rate=%s·留空锁/公式锁/数字解锁定位/拖动写回）" % [pr.size(), str(keys_ok), n18_sl, str(be18l), str(ev18.rate)])
+	## BE19【m213】节点图行内编辑器与检查器的滑条同一条锁定规则：空值/公式=锁，打字成数字=实时解锁
+	var n19: Dictionary = FlowGraph.make_node("func", Vector2(60, 200), "be19_f")
+	FlowGraph.set_op(n19, "setspell")
+	ng.set_nodes([n19])
+	ng._open_param_editor(n19, 2)
+	var be19: bool = not ng._param_edit.is_empty() and ng._param_edit.has("box")
+	var hs19: HSlider = null
+	var ins19: String = "行内未开"
+	if be19:
+		for c19 in (ng._param_edit["box"] as VBoxContainer).get_children():
+			if c19 is HSlider:
+				hs19 = c19
+		var le19: LineEdit = ng._param_edit["le"]
+		ins19 = "行内滑条=%s" % ("有" if hs19 != null else "无")
+		if hs19 != null:
+			be19 = not hs19.editable ## 空值=锁
+			ins19 += " 空值锁=%s" % str(not hs19.editable)
+			le19.text = "1"
+			le19.text_changed.emit("1")
+			be19 = be19 and hs19.editable ## 打字成数字=解锁
+			ins19 += " 数字解锁=%s" % str(hs19.editable)
+			le19.text = "1+1"
+			le19.text_changed.emit("1+1")
+			be19 = be19 and not hs19.editable ## 打字成公式=上锁
+			ins19 += " 公式锁=%s" % str(not hs19.editable)
+		ng._close_param_editor(false)
+	ed2._ng_sel_changed(n19) ## 检查器
+	var insp_le: LineEdit = null
+	var insp_hs: HSlider = null
+	var kids19: Array = ed2._ng_insp_box.get_children()
+	for i19 in kids19.size():
+		if kids19[i19] is HSlider and i19 > 0 and kids19[i19 - 1] is LineEdit:
+			insp_hs = kids19[i19]
+			insp_le = kids19[i19 - 1]
+	var be19b: bool = insp_hs != null and insp_le != null
+	if be19b:
+		ins19 += " 检查器滑条=有 空值锁=%s" % str(not insp_hs.editable)
+		be19b = not insp_hs.editable ## 槽值此刻仍空（行内编辑没提交）=锁
+		insp_le.text = "3"
+		insp_le.text_changed.emit("3")
+		be19b = be19b and insp_hs.editable ## 打字成数字=解锁
+		ins19 += " 数字解锁=%s" % str(insp_hs.editable)
+		insp_le.text = "t/2"
+		insp_le.text_changed.emit("t/2")
+		be19b = be19b and not insp_hs.editable ## 公式=上锁
+	ng.set_nodes([])
+	ed2._ng_sel_changed({})
+	if not (be19 and be19b):
+		fails += 1
+		print("EC_FAIL: BE19 节点图行内/检查器滑条锁定（%s）" % ins19)
+	## BE20【m213·作者 20270101"调试时有时候会蹦出 Tests 这一文件夹的系统资源管理器……请不要这么频繁地打开弹出性窗口"】
+	##       headless 下不弹系统窗口：_shell_open 拦下并记录；真实导出路径（原先每次导出后自动开资源管理器=弹窗源头）同样被拦
+	var blocked0: int = ed2._shell_open_blocked.size()
+	var opened20: bool = ed2._shell_open("D:/__ec_m213_no_such_dir__")
+	var be20: bool = DisplayServer.get_name() == "headless" and not opened20 and ed2._shell_open_blocked.size() == blocked0 + 1 and str(ed2._shell_open_blocked[blocked0]).contains("__ec_m213_no_such_dir__")
+	var ev20 := DanmakuEventData.new()
+	ev20.event_name = "be20_root"
+	ev20.tag = "IsDanmakuRegular"
+	var ev20_saved: Array = ed2.events
+	var sel20_saved: int = ed2.selected_idx
+	var ev20_arr: Array[DanmakuEventData] = [ev20]
+	ed2.events = ev20_arr
+	ed2.selected_idx = 0
+	ed2._build_tabs(ev20) ## 表单与事件对应（导出前会 _collect_form——表单若是别的事件，事件名会被收集走）
+	var p20: String = ProjectSettings.globalize_path("res://Tests/_ec_be20.thx")
+	ed2._export_thx_code(p20, "events", "be20_root", null, ["be20_root"])
+	var last20: String = str(ed2._shell_open_blocked[ed2._shell_open_blocked.size() - 1]) if ed2._shell_open_blocked.size() > 0 else ""
+	be20 = be20 and ed2._shell_open_blocked.size() == blocked0 + 2 and last20.replace("\\", "/").ends_with("/Tests") ## 导出目录=res://Tests
+	ed2.events = ev20_saved
+	ed2.selected_idx = sel20_saved
+	if sel20_saved >= 0 and sel20_saved < ed2.events.size():
+		ed2._build_tabs(ed2.events[sel20_saved]) ## 表单还回作者的真实事件（防后续收集把测试事件的值写进真实事件对象）
+	if FileAccess.file_exists(p20):
+		DirAccess.remove_absolute(p20)
+	if not be20:
+		fails += 1
+		print("EC_FAIL: BE20 headless 不弹窗（_shell_open 返回 %s·拦截记录 %d→%d·末项 %s）" % [str(opened20), blocked0, ed2._shell_open_blocked.size(), last20])
+	## BE21【m213】色板 B 面 RGB 滑块同一条锁定规则：通道框回车=纯数字解锁并定位／公式锁定·滑块归 0 且不发信号
+	##       （此前把滑块 value 置 0 会触发 _bf_on_slide 反把公式覆盖成 "0"——现 set_value_no_signal）
+	##       【收尾补硬】滑块按真实窗口的接法连 value_changed→_bf_on_slide（漏接则"带信号的赋值反覆盖公式"这条路径测不到——失误测试 M31 漏抓）
+	var sel21: int = ed2.selected_idx
+	ed2.selected_idx = -1 ## _bf_write 早返回——不碰真实事件对象
+	var bf_hs := HSlider.new()
+	var bf_le := LineEdit.new()
+	ed2._bf_sliders.clear()
+	ed2._bf_vals.clear()
+	ed2._bf_sliders.append(bf_hs)
+	ed2._bf_vals.append(bf_le)
+	bf_hs.min_value = 0
+	bf_hs.max_value = 255
+	bf_hs.step = 1
+	bf_hs.value = 60
+	add_child(bf_hs) ## 进树——不在树里的滑块程序赋值不发 value_changed（实测），反覆盖这条路径就测不到
+	bf_hs.value_changed.connect(ed2._bf_on_slide.bind(0))
+	var be21: bool = true
+	var n21 := ""
+	ed2._bf_on_text("128", 0)
+	be21 = bf_hs.editable and bf_hs.value == 128.0 ## 纯数字=解锁并定位
+	n21 += "a(128)=%s/%s " % [str(bf_hs.editable), str(bf_hs.value)]
+	bf_le.text = "t/4"
+	ed2._bf_on_text("t/4", 0)
+	be21 = be21 and not bf_hs.editable and bf_hs.value == 0.0 and bf_le.text == "t/4" ## 公式=锁定·滑块归 0 且不发信号（输入框里的公式没被覆盖成 "0"）
+	n21 += "b(t/4)=%s/%s/%s " % [str(bf_hs.editable), str(bf_hs.value), bf_le.text]
+	ed2._bf_on_text("", 0)
+	be21 = be21 and not bf_hs.editable ## 留空=锁定
+	n21 += "c(空)=%s/%s" % [str(bf_hs.editable), str(bf_hs.value)]
+	ed2._bf_sliders.clear()
+	ed2._bf_vals.clear()
+	remove_child(bf_hs)
+	bf_hs.free()
+	bf_le.free()
+	ed2.selected_idx = sel21
+	if not be21:
+		fails += 1
+		print("EC_FAIL: BE21 色板 B 面滑块锁定（%s）" % n21)
+	## BE22【m213】源码核对：编辑器与标题画面里弹系统窗口只剩 _shell_open 助手本体一处 OS.shell_open，各调用点都走助手
+	var ed_src: String = (ed2.get_script() as Script).source_code
+	var tm_src: String = (load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/title_menu.gd") as Script).source_code
+	var be22: bool = ed_src.count("OS.shell_open(") == 1 and ed_src.count("_shell_open(") >= 4 and tm_src.count("OS.shell_open(") == 1 and tm_src.count("_shell_open(") >= 3
+	## 【收尾补硬】助手本体里 headless 守卫必须先于 OS.shell_open（只数 OS.shell_open( 次数抓不到"守卫被删"——失误测试 M30 漏抓）；
+	## 标题画面的出口＝守卫在位才真调用、返回须为 false；守卫缺失时不调用（否则探针自己会在作者桌面弹窗）
+	var n22 := ""
+	var tm_guard22 := false
+	for pair22 in [[ed_src, "editor"], [tm_src, "title"]]:
+		var src22: String = pair22[0]
+		var fn22: int = src22.find("func _shell_open(")
+		var body22: String = src22.substr(fn22, 400) if fn22 >= 0 else ""
+		var g22: int = body22.find('DisplayServer.get_name() == "headless"')
+		var o22: int = body22.find("OS.shell_open(")
+		var guard22 := fn22 >= 0 and g22 >= 0 and o22 > g22
+		be22 = be22 and guard22
+		n22 += "%s 守卫=%s " % [str(pair22[1]), str(guard22)]
+		if str(pair22[1]) == "title":
+			tm_guard22 = guard22
+	var tm_ret22: Variant = "未调用"
+	var tm_script22: Script = load("res://addons/thxgamekit/kit/addons/thx_gamekit/editor/title_menu.gd")
+	if tm_guard22 and tm_script22.can_instantiate():
+		var tm22v: Variant = tm_script22.new()
+		tm_ret22 = (tm22v as Object).call("_shell_open", "D:/__ec_m213_no_such_dir__")
+		(tm22v as Object).free()
+	be22 = be22 and tm_ret22 == false
+	if not be22:
+		fails += 1
+		print("EC_FAIL: BE22 弹窗出口（editor OS=%d 助手调用=%d｜title OS=%d 助手调用=%d｜%s｜title 调用返回 %s）" % [ed_src.count("OS.shell_open("), ed_src.count("_shell_open("), tm_src.count("OS.shell_open("), tm_src.count("_shell_open("), n22, str(tm_ret22)])
 	## BE17 还原：内核配置文件逐字节写回（没动过作者数据）
 	if cfg_existed:
 		var fw := FileAccess.open(cfg_abs, FileAccess.WRITE)

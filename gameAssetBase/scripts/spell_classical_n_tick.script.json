@@ -1,0 +1,83 @@
+{
+  "format": "thx_flow_v2",
+  "name": "spell_classical_n_tick",
+  "nodes": [
+    {
+      "gen_used": false,
+      "id": "trig",
+      "out_dtype": "flow",
+      "params": [
+        {
+          "dflt": "spelltick",
+          "dtype": "str",
+          "from": "",
+          "from_port": "",
+          "gen_used": false,
+          "hint": "预设触发器（双击选择；留空=false 不触发）",
+          "kind": "value",
+          "name": "预设",
+          "value": "spelltick"
+        }
+      ],
+      "pos": [
+        40.0,
+        70.0
+      ],
+      "title": "触发器：spelltick",
+      "top_open": false,
+      "type": "trig"
+    },
+    {
+      "func_op": "clean",
+      "gen_used": false,
+      "id": "op1",
+      "out_dtype": "flow",
+      "params": [
+        {
+          "dflt": "",
+          "dtype": "flow",
+          "from": "trig",
+          "from_port": "",
+          "gen_used": false,
+          "hint": "接续：上游节点右侧出口→本槽（触发器→操作→操作）",
+          "kind": "conn",
+          "name": "接续",
+          "value": ""
+        },
+        {
+          "dflt": "",
+          "dtype": "list",
+          "from": "",
+          "from_port": "",
+          "gen_used": false,
+          "hint": "对所有满足它的发射者清除弹幕；留空=敌对一方；self/player/enemies/closest()/iterate(命题)…",
+          "kind": "value",
+          "name": "角色选择器",
+          "opt": true,
+          "value": "",
+          "wizard": "selector"
+        },
+        {
+          "dflt": "",
+          "dtype": "list",
+          "from": "",
+          "from_port": "",
+          "gen_used": false,
+          "hint": "在这些发射者的弹幕里选取：留空=全部；spellrange()=符卡登记范围（符卡每拍里=档位半径/svgresign 注册的半径）；radius(120)=执行者周围圆内；裸事件名=只选该事件；链式 radius(120).older(30)。纯范围且角色选择器留空=持续消弹域（旧符卡消弹同款）",
+          "kind": "value",
+          "name": "弹幕选择器",
+          "opt": true,
+          "value": "spellrange()",
+          "wizard": "dyn:events"
+        }
+      ],
+      "pos": [
+        340.0,
+        70.0
+      ],
+      "title": "操作：clean",
+      "top_open": false,
+      "type": "func"
+    }
+  ]
+}

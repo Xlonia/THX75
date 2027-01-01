@@ -1,0 +1,6 @@
+BASE fsp exit=0 8s fails=0 
+BASE fmp exit=0 8s fails=0 
+BASE ec exit=0 36s fails=0 
+M31 | ec | BE21 | CAUGHT | exit=0 | 36s | restored=OK | fails=2 | 色板通道框回车用带信号的赋值（公式被反覆盖成 0——原 bug 复活）
+M32 | ec | BE21 | CAUGHT | exit=0 | 35s | restored=OK | fails=2 | 色板通道框回车后滑块永不上锁
+MUT_DONE total=2 caught=2 bad=0

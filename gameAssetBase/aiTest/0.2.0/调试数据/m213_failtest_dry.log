@@ -1,0 +1,68 @@
+BASE fsp exit=0 8s fails=0 
+M01 | fsp | FS19d | ANCHOR_OK | 内核又冒出 SPELL_TICK_DEFAULT 常量（缺省流程复活）
+M02 | fsp | FS19d | ANCHOR_OK | 内核又冒出 builtin_spell_tick_default 函数
+M03 | fsp | FS20a | ANCHOR_OK | 滑块锁定判据恒为解锁（公式也能被滑块覆盖）
+M04 | fsp | FS20a | ANCHOR_OK | 留空不上锁
+M05 | fsp | FS20b | ANCHOR_OK | 小数步长不推小数位（0.5 写回成 0）
+M06 | fsp | FS20b | ANCHOR_OK | 整数步长写回带 .0（2→2.0）
+BASE fmp exit=0 8s fails=0 
+M07 | fmp | I17f | ANCHOR_OK | 引擎又替数据兜底消弹（_ms_spell_tick 末尾按档位半径武装消弹域）
+M08 | fmp | I17g | ANCHOR_OK | 挂载符卡时古典 clean|inspellrange 兜底复活（没写每拍步骤也消弹）
+M09 | fmp | I17i | ANCHOR_OK | 真实数据：符卡名被改（spell_classical_n 解析不到）
+M10 | fmp | I17i | ANCHOR_OK | 真实数据：spell_classical_s 没挂 _tick 脚本（消弹丢失）
+M11 | fmp | I17i | ANCHOR_OK | 真实数据：挂载脚本里的弹幕选择器不是 spellrange()
+BASE ec exit=0 35s fails=0 
+M12 | ec | BE17d | ANCHOR_OK | 节点图拖动条不理会锁定（空槽/公式槽也接管拖动）
+M13 | ec | BE17e | ANCHOR_OK | 脚本列表又列出「缺省·符卡每拍（内置）」
+M14 | ec | BE18 | ANCHOR_OK | 事件表单不给带上下限的字段挂滑块
+M15 | ec | BE18 | ANCHOR_OK | 表单滑块永不上锁（留空/公式时也能拖）
+M16 | ec | BE18 | ANCHOR_OK | 表单滑块定位时发信号（超范围数字 3 被改写成 1）
+M17 | ec | BE18 | ANCHOR_OK | 表单滑块拖动只改输入框、不收集进事件
+M18 | ec | BE18 | ANCHOR_OK | rotate_range 滑块上限写成 2π（策划案：两侧之和合法最高 π）
+M19 | ec | BE18 | ANCHOR_OK | 范围表漏掉 alarm_shader_alpha
+M20 | ec | BE19 | ANCHOR_OK | 行内编辑器滑条空值不锁
+M21 | ec | BE19 | ANCHOR_OK | 行内编辑器打字时不实时解锁/上锁
+M22 | ec | BE19 | ANCHOR_OK | 检查器滑条空值不锁
+M23 | ec | BE19 | ANCHOR_OK | 检查器打字时不实时解锁/上锁
+M24 | ec | BE20 | ANCHOR_OK | headless 下拦下了弹窗但不记账
+M25 | ec | BE22 | ANCHOR_OK | 导出后的自动开窗绕过统一出口（自带判断——行为对、出口散）
+M26 | ec | BE22 | ANCHOR_OK | 素材目录「浏览」按钮直调 OS.shell_open（headless 下照弹）
+M27 | ec | BE22 | ANCHOR_OK | 文档链接直调 OS.shell_open
+M28 | ec | BE22 | ANCHOR_OK | 标题画面文档按钮直调 OS.shell_open
+M29 | ec | BE22 | ANCHOR_OK | 标题画面「浏览」按钮直调 OS.shell_open
+M30 | ec | BE22 | ANCHOR_OK | 标题画面的弹窗出口没有 headless 守卫
+M31 | ec | BE21 | ANCHOR_OK | 色板通道框回车用带信号的赋值（公式被反覆盖成 0——原 bug 复活）
+M32 | ec | BE21 | ANCHOR_OK | 色板通道框回车后滑块永不上锁
+MUT_DONE total=32 caught=0 bad=32
+  BAD: M01 | fsp | FS19d | ANCHOR_OK | 内核又冒出 SPELL_TICK_DEFAULT 常量（缺省流程复活）
+  BAD: M02 | fsp | FS19d | ANCHOR_OK | 内核又冒出 builtin_spell_tick_default 函数
+  BAD: M03 | fsp | FS20a | ANCHOR_OK | 滑块锁定判据恒为解锁（公式也能被滑块覆盖）
+  BAD: M04 | fsp | FS20a | ANCHOR_OK | 留空不上锁
+  BAD: M05 | fsp | FS20b | ANCHOR_OK | 小数步长不推小数位（0.5 写回成 0）
+  BAD: M06 | fsp | FS20b | ANCHOR_OK | 整数步长写回带 .0（2→2.0）
+  BAD: M07 | fmp | I17f | ANCHOR_OK | 引擎又替数据兜底消弹（_ms_spell_tick 末尾按档位半径武装消弹域）
+  BAD: M08 | fmp | I17g | ANCHOR_OK | 挂载符卡时古典 clean|inspellrange 兜底复活（没写每拍步骤也消弹）
+  BAD: M09 | fmp | I17i | ANCHOR_OK | 真实数据：符卡名被改（spell_classical_n 解析不到）
+  BAD: M10 | fmp | I17i | ANCHOR_OK | 真实数据：spell_classical_s 没挂 _tick 脚本（消弹丢失）
+  BAD: M11 | fmp | I17i | ANCHOR_OK | 真实数据：挂载脚本里的弹幕选择器不是 spellrange()
+  BAD: M12 | ec | BE17d | ANCHOR_OK | 节点图拖动条不理会锁定（空槽/公式槽也接管拖动）
+  BAD: M13 | ec | BE17e | ANCHOR_OK | 脚本列表又列出「缺省·符卡每拍（内置）」
+  BAD: M14 | ec | BE18 | ANCHOR_OK | 事件表单不给带上下限的字段挂滑块
+  BAD: M15 | ec | BE18 | ANCHOR_OK | 表单滑块永不上锁（留空/公式时也能拖）
+  BAD: M16 | ec | BE18 | ANCHOR_OK | 表单滑块定位时发信号（超范围数字 3 被改写成 1）
+  BAD: M17 | ec | BE18 | ANCHOR_OK | 表单滑块拖动只改输入框、不收集进事件
+  BAD: M18 | ec | BE18 | ANCHOR_OK | rotate_range 滑块上限写成 2π（策划案：两侧之和合法最高 π）
+  BAD: M19 | ec | BE18 | ANCHOR_OK | 范围表漏掉 alarm_shader_alpha
+  BAD: M20 | ec | BE19 | ANCHOR_OK | 行内编辑器滑条空值不锁
+  BAD: M21 | ec | BE19 | ANCHOR_OK | 行内编辑器打字时不实时解锁/上锁
+  BAD: M22 | ec | BE19 | ANCHOR_OK | 检查器滑条空值不锁
+  BAD: M23 | ec | BE19 | ANCHOR_OK | 检查器打字时不实时解锁/上锁
+  BAD: M24 | ec | BE20 | ANCHOR_OK | headless 下拦下了弹窗但不记账
+  BAD: M25 | ec | BE22 | ANCHOR_OK | 导出后的自动开窗绕过统一出口（自带判断——行为对、出口散）
+  BAD: M26 | ec | BE22 | ANCHOR_OK | 素材目录「浏览」按钮直调 OS.shell_open（headless 下照弹）
+  BAD: M27 | ec | BE22 | ANCHOR_OK | 文档链接直调 OS.shell_open
+  BAD: M28 | ec | BE22 | ANCHOR_OK | 标题画面文档按钮直调 OS.shell_open
+  BAD: M29 | ec | BE22 | ANCHOR_OK | 标题画面「浏览」按钮直调 OS.shell_open
+  BAD: M30 | ec | BE22 | ANCHOR_OK | 标题画面的弹窗出口没有 headless 守卫
+  BAD: M31 | ec | BE21 | ANCHOR_OK | 色板通道框回车用带信号的赋值（公式被反覆盖成 0——原 bug 复活）
+  BAD: M32 | ec | BE21 | ANCHOR_OK | 色板通道框回车后滑块永不上锁

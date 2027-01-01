@@ -1,0 +1,47 @@
+=== Tests/flow_script_probe.gd  (-6 / +27)
+   -·## FS19d 缺省符卡每拍流程：内置=spelltick+clean("", spellrange())；展开成节点图再编译=同一脚本
+   -·var t19_sc := FlowScriptStore.builtin_spell_tick_default()
+   -·var t19_nd := FlowScriptStore.spell_tick_default_nodes()
+   -·var t19_rc := FlowGraph.compile(t19_nd, "spell_tick_default")
+   -·_chk(t19_sc.trigger_fire() == "spelltick" and t19_ops.size() == 1 and str((t19_ops[0] as Dictionary).get("op", "")) == "clean" \
+   -··"FS19d 缺省符卡每拍流程：内置=spelltick(){clean(\"\", spellrange())}；节点图往返编译一致·零结构错——实得 %s" % str(t19_rc.get("errors", [])))
+=== Tests/flow_mount_probe.gd  (-12 / +36)
+   -·##     带条件=一次性；缺省符卡每拍流程接管古典兜底（挂了 spelltick 脚本=不叠加）；directc 运动方向
+   -··## f. 缺省符卡每拍流程：_ms_spell_tick 走内置脚本＝域武装（接管古典兜底）
+   -··var i17_sd: FlowScript = arena._spell_tick_default()
+   -··var i17_rd := {"r": 80.0, "tick_default": true, "spell": null}
+   -··var i17_f_ok: bool = i17_sd != null and i17_sd.trigger_fire() == "spelltick" and i17_domain_ok.call(i17_d)
+   -··_ck(i17_f_ok, "I17f 缺省符卡每拍流程：run.tick_default→每事件帧跑内置 spelltick(){clean(\"\",spellrange())}＝域武装（半径 %s·余 %d）" % [
+   -··## g. 挂载判定：符卡无 steps_tick 且没挂 spelltick 脚本→tick_default；挂了 spelltick 脚本→不叠加
+   -··var i17_g1: bool = i17_m1 and bool(i17_r1.get("tick_default", false)) and (i17_r1.get("steps_tick", [1]) as Array).is_empty()
+   -··var i17_nodes: Array = FlowGraph.nodes_from_script(FlowScript.make("i17_tick", "spelltick", {}, [{"op": "toast", "args": ["i17"]}]))
+   -··var i17_g2: bool = bool(i17_w.get("ok", false)) and i17_m2 and not i17_r2.has("tick_default") \
+   -··_ck(i17_g1 and i17_g2, "I17g 挂载判定：无 steps_tick 且无 spelltick 脚本→tick_default（%s）；挂了 spelltick 脚本→不叠加（%s·写脚本 %s）" % [
+   -···str(i17_g1), str(i17_g2), str(i17_w.get("msg", ""))])
+=== Tests/editor_closure_probe.gd  (-16 / +219)
+   -·var sl: Dictionary = ng._slider_at(Vector2(box.position.x + 4.0 + (box.size.x - 8.0) * 0.5, box.end.y - 3.0))
+   -·be17d = be17d and rg1 is Array and (rg1 as Array) == [1, 3, 1] and str(sl.get("id", "")) == "be17_f1" and int(sl.get("pi", -1)) == 2
+   -·## BE17e 逻辑工作区脚本列表列出「缺省·符卡每拍（内置）」；载入=内置流程的节点图；编译回同一脚本
+   -·ed2._refresh_ng_scripts("spell_tick_default")
+   -·var be17e: bool = not FlowScriptStore.exists("spell_tick_default")
+   -·var pick_i := -1
+   -··if str(ed2._ng_flow_pick.get_item_metadata(i)) == "spell_tick_default":
+   -···pick_i = i
+   -·be17e = be17e and pick_i >= 0 and ed2._ng_flow_pick.get_item_text(pick_i).contains("缺省·符卡每拍") and ed2._ng_flow_pick.selected == pick_i
+   -·be17e = be17e and ed2._ng_load_script("spell_tick_default")
+   -·var cmp_d: Dictionary = FlowGraph.compile(ed2._ng.nodes, "spell_tick_default")
+   -·var sc_d: FlowScript = cmp_d.get("script")
+   -·be17e = be17e and str(ed2._ng_script_name) == "spell_tick_default" and ed2._ng.nodes.size() >= 2 \
+   -··and sc_d != null and sc_d.trigger_fire() == "spelltick" and sc_d.ops.size() == 1 \
+   -··and str(((sc_d.ops[0] as Dictionary).get("args", []) as Array)[1]) == "spellrange()"
+   -··print("EC_FAIL: BE17e 缺省·符卡每拍（列表项/载入节点图/编译回 spelltick+clean(\"\",spellrange())）")
+=== Tests/spell_classical_probe.gd  (-2 / +8)
+   -·if sp.steps_start.size() != 1 or sp.steps_tick.size() != 1:
+   -··_fail("E 步骤数错（%d/%d）" % [sp.steps_start.size(), sp.steps_tick.size()])
+=== gameAssetBase/spell.csv  (-5 / +5)
+   -spell_name,spellstart,spellfin,spelltick
+   -spell_classical,"[{""arg"":"""",""op"":""svgresign"",""params"":""序号=0""}]",,"[{""arg"":"""",""op"":""clean"",""params"":""inspellrange""}]"
+   -spell_classical_n,"[{""arg"":"""",""op"":""svgresign"",""params"":""序号=0""}]",,"[{""arg"":"""",""op"":""clean"",""params"":""inspellrange""}]"
+   -spell_classical_s,"[{""arg"":"""",""op"":""svgresign"",""params"":""序号=0""}]",,"[{""arg"":"""",""op"":""clean"",""params"":""inspellrange""}]"
+   -xlonia_verses,,,"[{""arg"":"""",""op"":""inverse"",""params"":""ev:sonic_wave_like_spellxlonia""},{""arg"":"""",""op"":""inversep"",""params"":""ev:sonic_wave_like_spellxlonia""},{""arg"":"
+被删行合计 41

@@ -31,8 +31,14 @@ func _run_all() -> void:
 	if sp == null:
 		_fail("E spell_classical 未并入注册表")
 		return
-	if sp.steps_start.size() != 1 or sp.steps_tick.size() != 1:
-		_fail("E 步骤数错（%d/%d）" % [sp.steps_start.size(), sp.steps_tick.size()])
+	## 【m213·作者 20270101】符卡消弹＝符卡数据在每拍触发器上挂的脚本（旧 spelltick 列清空）：spellstart 仍 1 步（svgresign），
+	## 旧 tick 列=0，挂载脚本 spell_classical_tick 编译后=spelltick→clean("", spellrange())
+	if sp.steps_start.size() != 1 or not sp.steps_tick.is_empty():
+		_fail("E 步骤数错（spellstart %d／旧 tick 列应空=%s）" % [sp.steps_start.size(), str(sp.steps_tick.is_empty())])
+	var sc_e := FlowScriptStore.load_script("spell_classical_tick")
+	if not sp.scripts_list().has("spell_classical_tick") or sc_e == null or sc_e.trigger_fire() != "spelltick" or sc_e.ops.size() != 1 \
+			or str((sc_e.ops[0] as Dictionary).get("op", "")) != "clean" or str(((sc_e.ops[0] as Dictionary).get("args", []) as Array)[1]) != "spellrange()":
+		_fail("E 消弹不是挂载脚本 spelltick→clean(\"\", spellrange())（scripts=%s）" % sp.scripts)
 	var row = arena.player_leader.db
 	if String(row.get("spell_evs", "")).split(";", false).is_empty():
 		_fail("E 角色未配符卡")

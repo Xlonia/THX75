@@ -1,0 +1,164 @@
+=== addons/keshinozo/versus/battle_arena.gd  (-39 / +10)
+   -·if _ms_spell.is_empty() and not run.has("ms_idx") and not bool(run.get("tick_default", false)):
+   -·if bool(run.get("tick_default", false)):
+   -··var sd := _spell_tick_default()
+   -··if sd != null:
+   -···_ms_run_ops(ent, sd, "spelltick", run)
+   -
+   -## 【m212·作者 20261231】符卡缺省每拍流程（接管古典 clean|inspellrange 兜底）——"可以将 THX75 中的
+   -## 那些符卡消弹用现在功能完成了……尽量把旧版本的代码实现变为新编辑器可以直接修改"。
+   -## 优先级：内容里的同名脚本 spell_tick_default（编辑器逻辑工作区「缺省·符卡每拍」另存即生效）＞
+   -## 内核内置（spelltick(){ clean("", "spellrange()") }——敌对一方·符卡登记范围）。编辑器可用
+   -## FlowScriptStore.spell_tick_default_nodes() 把内置流程展开成节点图查看/另存。
+   -const SPELL_TICK_DEFAULT := "spell_tick_default"
+   -var _spell_tick_default_cache: FlowScript = null
+   -
+   -func _ms_spell_has_tick(sp: SpellData) -> bool:
+   -·return sp != null and _ms_spell.has(sp.spell_name) and (_ms_spell[sp.spell_name] as Dictionary).has("spelltick")
+   -
+   -func _spell_tick_default() -> FlowScript:
+   -·if _spell_tick_default_cache != null:
+   -··return _spell_tick_default_cache
+   -·if FlowScriptStore.exists(SPELL_TICK_DEFAULT):
+   -··var sc := _ms_get(SPELL_TICK_DEFAULT)
+   -··if sc != null and _ms_mount_ok(sc, "spell", SPELL_TICK_DEFAULT) and sc.trigger_fire() == "spelltick":
+   -···_spell_tick_default_cache = sc
+   -···return sc
+   -·_spell_tick_default_cache = FlowScriptStore.builtin_spell_tick_default()
+   -·return _spell_tick_default_cache
+   -·## 【m212·作者 20261231】古典硬编码 clean|inspellrange 兜底→缺省每拍流程（_ms_spell_tick 里的
+   -·## tick_default：新 clean 两选择器形态、编辑器里可见可改——"以前的 clean 功能是现在的子集"）。
+   -·## 符卡自己的 steps_tick 或挂载的 spelltick 脚本优先（作者自己接管了每拍=不叠加缺省）
+   -·run0["steps_tick"] = sp0.steps_tick
+   -·if sp0.steps_tick.is_empty() and not _ms_spell_has_tick(sp0):
+   -··run0["tick_default"] = true
+   -·## 有符卡定义=严格按定义（m78 裁定保留）；**无定义=回退古典
+   -·## svgresign+clean**（m79 全删曾致释放后零消弹=1400+弹滞留真凶——
+   -·## 角色们尚无 spell.csv 数据，消弹断供）
+   -·## 【m212】无 steps_tick 且没挂 spelltick 脚本＝缺省每拍流程接管消弹（原先此处硬编码 clean|inspellrange）
+   -·if (run0["steps_tick"] as Array).is_empty() and not _ms_spell_has_tick(sp):
+   -··run0["tick_default"] = true
+=== addons/thx_gamekit/core/flow/flow_script_store.gd  (-21 / +2)
+   -## —— 【m212·作者 20261231】符卡缺省每拍流程 ——
+   -## "可以将 THX75 中的那些符卡消弹用现在功能完成了……尽量把旧版本的代码实现变为新编辑器里
+   -## 可以直接修改的东西"：原先宿主硬编码的 clean|inspellrange 兜底，改为一个可编辑流程——
+   -##   spelltick(){ clean("", "spellrange()") }   角色选择器留空=敌对一方；spellrange()=符卡登记范围
+   -## 内容里有同名脚本（编辑器逻辑工作区「缺省·符卡每拍」保存即生成）＝以它为准；没有=内核内置。
+   -const SPELL_TICK_DEFAULT := "spell_tick_default"
+   -
+   -static func builtin_spell_tick_default() -> FlowScript:
+   -·return FlowScript.make(SPELL_TICK_DEFAULT, "spelltick", {}, [{"op": "clean", "args": ["", "spellrange()"]}])
+   -
+   -## 生效的缺省每拍流程（内容脚本优先；缺/编译失败=内置）
+   -static func spell_tick_default_script() -> FlowScript:
+   -·if exists(SPELL_TICK_DEFAULT):
+   -··var sc := load_script(SPELL_TICK_DEFAULT)
+   -··if sc != null:
+   -···return sc
+   -·return builtin_spell_tick_default()
+   -
+   -## 它的节点图（编辑器打开「缺省·符卡每拍」时载入——保存=另存为脚本）
+   -static func spell_tick_default_nodes() -> Array:
+   -·return FlowGraph.nodes_from_script(spell_tick_default_script())
+=== addons/thx_gamekit/core/flow/flow_signature.gd  (-2 / +24)
+   -·## 持续消弹域（与旧符卡消弹同）；符卡缺省每拍流程=FlowScriptStore.SPELL_TICK_DEFAULT
+   -·"clean": {"zh": "清除对于该角色有伤害的所有特定弹幕：角色选择器定位特定角色（对所有满足它的发射者清除弹幕，留空=敌对一方），弹幕选择器定位特定条件的弹幕个体（留空=全部；spellrange()=符卡登记范围）", "src": "新二 L1353", "impl": "两个选择器已实装（m211）；m212：旧写法 inspellrange/radius
+=== addons/thx_gamekit/editor/danmaku_editor.gd  (-26 / +95)
+   -··OS.shell_open(ProjectSettings.globalize_path(open_dir)))
+   -·## 【m212】符卡缺省每拍流程（接管古典 clean|inspellrange 兜底）：内容里没有同名脚本时列为
+   -·## 「内置」项——打开即可看/改，保存=另存为脚本 spell_tick_default（从此覆盖内置）
+   -·if not FlowScriptStore.exists(FlowScriptStore.SPELL_TICK_DEFAULT):
+   -··_ng_flow_pick.add_item("缺省·符卡每拍（内置）")
+   -··var di := _ng_flow_pick.item_count - 1
+   -··_ng_flow_pick.set_item_metadata(di, FlowScriptStore.SPELL_TICK_DEFAULT)
+   -··_ng_flow_pick.set_item_tooltip(di, "符卡没写每拍步骤也没挂 spelltick 脚本时，每个事件帧跑的缺省流程（原硬编码的符卡消弹）。保存=另存为脚本 " + FlowScriptStore.SPELL_TICK_DEFAULT + "，从此以脚本为准")
+   -··if prev == FlowScriptStore.SPELL_TICK_DEFAULT:
+   -···sel_i = di
+   -·var msg := ""
+   -·if sname == FlowScriptStore.SPELL_TICK_DEFAULT and not FlowScriptStore.exists(sname):
+   -··nodes = FlowScriptStore.spell_tick_default_nodes() ## 【m212】内置缺省流程展开成节点图（保存=另存为脚本）
+   -··msg = "内置（未另存）"
+   -·else:
+   -··var g := FlowScriptStore.read_graph(sname)
+   -··if not bool(g.get("ok", false)):
+   -···_set_status("载入脚本失败：%s" % str(g.get("msg", "")))
+   -···return false
+   -··nodes = g.get("nodes", [])
+   -··msg = FlowScriptStore.path_of(sname)
+   -·····var t2 := str(int(v)) if is_equal_approx(stp, floorf(stp)) else String.num(v, 2)
+   -·(_bf_sliders[ci] as HSlider).value = t.to_float() if t.is_valid_float() else 0.0
+   -···OS.shell_open("https://docs.godotengine.org/zh-cn/4.5/tutorials/scripting/evaluating_expressions.html"))
+   -·## 【m168 作者建议】导出后自动打开资源管理器（方便覆盖保存/另存）
+   -·OS.shell_open(ProjectSettings.globalize_path(path.get_base_dir()))
+=== addons/thx_gamekit/editor/ui_v2/node_graph.gd  (-11 / +17)
+   -## 【m212】拖动条：值框底部细轨（已填部分亮·把手圆点）；值留空/非数字=把手在最左
+   -·var v := vt.strip_edges().to_float() if vt.strip_edges().is_valid_float() else lo
+   -## 按下点是否落在某槽的拖动条区（值框底部 6px·该槽有 range 声明且没接线）
+   -## 拖动条写回的数字文本（整数步长=整数文本；否则最多两位小数去尾零）
+   -·var st := float(rg[2]) if rg.size() > 2 and float(rg[2]) > 0.0 else 1.0
+   -·if is_equal_approx(v, floorf(v)):
+   -··return str(int(v))
+   -·var t := "%.2f" % v
+   -·while t.ends_with("0") and t.contains("."):
+   -··t = t.trim_suffix("0")
+   -·return t.trim_suffix(".")
+=== addons/thx_gamekit/editor/title_menu.gd  (-2 / +10)
+   -····OS.shell_open(ProjectSettings.globalize_path(path)))
+   -··OS.shell_open(ProjectSettings.globalize_path(open_dir)))
+=== docs/FLOW-SYNTAX.md  (-9 / +12)
+   -## 五之三、符卡缺省每拍流程（m212·作者 20261231）
+   -"尽量把旧版本的代码实现变为新编辑器里可以直接修改的东西"——原先宿主硬编码的符卡消弹兜底
+   -（符卡没写每拍步骤时，每个事件帧 `clean|inspellrange`）改为一个**可编辑流程**：
+   -- **谁跑它**：符卡既没有自己的每拍步骤（steps_tick），也没有挂 `spelltick` 脚本时，每个事件帧跑一次。
+   -  符卡自己写了每拍步骤或挂了 `spelltick` 脚本＝以它为准、**不再叠加**缺省流程
+   -  （此前挂了脚本也照样叠加硬编码消弹）。
+   -- **在哪改**：编辑器逻辑工作区的脚本列表里有「缺省·符卡每拍（内置）」——打开就是上面这条流程的节点图；
+   -  改完保存＝另存为脚本 `spell_tick_default`，从此以脚本为准（删掉该脚本＝回到内置）。
+   -- 内置的同一份在 `FlowScriptStore.builtin_spell_tick_default()`；内容里的同名脚本优先。
+=== Tests/flow_script_probe.gd  (-6 / +27)
+   -·## FS19d 缺省符卡每拍流程：内置=spelltick+clean("", spellrange())；展开成节点图再编译=同一脚本
+   -·var t19_sc := FlowScriptStore.builtin_spell_tick_default()
+   -·var t19_nd := FlowScriptStore.spell_tick_default_nodes()
+   -·var t19_rc := FlowGraph.compile(t19_nd, "spell_tick_default")
+   -·_chk(t19_sc.trigger_fire() == "spelltick" and t19_ops.size() == 1 and str((t19_ops[0] as Dictionary).get("op", "")) == "clean" \
+   -··"FS19d 缺省符卡每拍流程：内置=spelltick(){clean(\"\", spellrange())}；节点图往返编译一致·零结构错——实得 %s" % str(t19_rc.get("errors", [])))
+=== Tests/flow_mount_probe.gd  (-12 / +36)
+   -·##     带条件=一次性；缺省符卡每拍流程接管古典兜底（挂了 spelltick 脚本=不叠加）；directc 运动方向
+   -··## f. 缺省符卡每拍流程：_ms_spell_tick 走内置脚本＝域武装（接管古典兜底）
+   -··var i17_sd: FlowScript = arena._spell_tick_default()
+   -··var i17_rd := {"r": 80.0, "tick_default": true, "spell": null}
+   -··var i17_f_ok: bool = i17_sd != null and i17_sd.trigger_fire() == "spelltick" and i17_domain_ok.call(i17_d)
+   -··_ck(i17_f_ok, "I17f 缺省符卡每拍流程：run.tick_default→每事件帧跑内置 spelltick(){clean(\"\",spellrange())}＝域武装（半径 %s·余 %d）" % [
+   -··## g. 挂载判定：符卡无 steps_tick 且没挂 spelltick 脚本→tick_default；挂了 spelltick 脚本→不叠加
+   -··var i17_g1: bool = i17_m1 and bool(i17_r1.get("tick_default", false)) and (i17_r1.get("steps_tick", [1]) as Array).is_empty()
+   -··var i17_nodes: Array = FlowGraph.nodes_from_script(FlowScript.make("i17_tick", "spelltick", {}, [{"op": "toast", "args": ["i17"]}]))
+   -··var i17_g2: bool = bool(i17_w.get("ok", false)) and i17_m2 and not i17_r2.has("tick_default") \
+   -··_ck(i17_g1 and i17_g2, "I17g 挂载判定：无 steps_tick 且无 spelltick 脚本→tick_default（%s）；挂了 spelltick 脚本→不叠加（%s·写脚本 %s）" % [
+   -···str(i17_g1), str(i17_g2), str(i17_w.get("msg", ""))])
+=== Tests/editor_closure_probe.gd  (-16 / +223)
+   -·var sl: Dictionary = ng._slider_at(Vector2(box.position.x + 4.0 + (box.size.x - 8.0) * 0.5, box.end.y - 3.0))
+   -·be17d = be17d and rg1 is Array and (rg1 as Array) == [1, 3, 1] and str(sl.get("id", "")) == "be17_f1" and int(sl.get("pi", -1)) == 2
+   -·## BE17e 逻辑工作区脚本列表列出「缺省·符卡每拍（内置）」；载入=内置流程的节点图；编译回同一脚本
+   -·ed2._refresh_ng_scripts("spell_tick_default")
+   -·var be17e: bool = not FlowScriptStore.exists("spell_tick_default")
+   -·var pick_i := -1
+   -··if str(ed2._ng_flow_pick.get_item_metadata(i)) == "spell_tick_default":
+   -···pick_i = i
+   -·be17e = be17e and pick_i >= 0 and ed2._ng_flow_pick.get_item_text(pick_i).contains("缺省·符卡每拍") and ed2._ng_flow_pick.selected == pick_i
+   -·be17e = be17e and ed2._ng_load_script("spell_tick_default")
+   -·var cmp_d: Dictionary = FlowGraph.compile(ed2._ng.nodes, "spell_tick_default")
+   -·var sc_d: FlowScript = cmp_d.get("script")
+   -·be17e = be17e and str(ed2._ng_script_name) == "spell_tick_default" and ed2._ng.nodes.size() >= 2 \
+   -··and sc_d != null and sc_d.trigger_fire() == "spelltick" and sc_d.ops.size() == 1 \
+   -··and str(((sc_d.ops[0] as Dictionary).get("args", []) as Array)[1]) == "spellrange()"
+   -··print("EC_FAIL: BE17e 缺省·符卡每拍（列表项/载入节点图/编译回 spelltick+clean(\"\",spellrange())）")
+=== Tests/spell_classical_probe.gd  (-2 / +8)
+   -·if sp.steps_start.size() != 1 or sp.steps_tick.size() != 1:
+   -··_fail("E 步骤数错（%d/%d）" % [sp.steps_start.size(), sp.steps_tick.size()])
+=== gameAssetBase/spell.csv  (-5 / +5)
+   -spell_name,spellstart,spellfin,spelltick
+   -spell_classical,"[{""arg"":"""",""op"":""svgresign"",""params"":""序号=0""}]",,"[{""arg"":"""",""op"":""clean"",""params"":""inspellrange""}]"
+   -spell_classical_n,"[{""arg"":"""",""op"":""svgresign"",""params"":""序号=0""}]",,"[{""arg"":"""",""op"":""clean"",""params"":""inspellrange""}]"
+   -spell_classical_s,"[{""arg"":"""",""op"":""svgresign"",""params"":""序号=0""}]",,"[{""arg"":"""",""op"":""clean"",""params"":""inspellrange""}]"
+   -xlonia_verses,,,"[{""arg"":"""",""op"":""inverse"",""params"":""ev:sonic_wave_like_spellxlonia""},{""arg"":"""",""op"":""inversep"",""params"":""ev:sonic_wave_like_spellxlonia""},{""arg"":"
+被删行合计 151

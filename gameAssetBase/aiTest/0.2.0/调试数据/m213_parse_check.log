@@ -1,0 +1,11 @@
+OK   battle_arena.gd  Parse Error=0
+OK   flow_script_store.gd  Parse Error=0
+OK   flow_signature.gd  Parse Error=0
+OK   danmaku_editor.gd  Parse Error=0
+OK   node_graph.gd  Parse Error=0
+OK   title_menu.gd  Parse Error=0
+OK   flow_script_probe.gd  Parse Error=0
+OK   flow_mount_probe.gd  Parse Error=0
+OK   editor_closure_probe.gd  Parse Error=0
+OK   spell_classical_probe.gd  Parse Error=0
+PARSE_CHECK_DONE files=10 bad=0

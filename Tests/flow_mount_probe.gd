@@ -718,7 +718,7 @@ func _run_all() -> void:
 	arena._ch_flow.level_scripts = []
 	## I17【m212·作者 20261231"以前的 clean 功能是现在的子集"】旧写法归一成新写法；spellrange()=符卡
 	##     登记范围（svgresign 注册半径→档位半径→50）；纯范围＋敌对一方=持续消弹域（与旧逐帧同）；
-	##     带条件=一次性；缺省符卡每拍流程接管古典兜底（挂了 spelltick 脚本=不叠加）；directc 运动方向
+	##     带条件=一次性；【m213 更正】引擎不兜底、符卡消弹＝符卡数据挂 spelltick→clean 脚本；directc 运动方向
 	var i17_pl: BattleEntity = arena.player_leader
 	var i17_en: BattleEntity = arena.enemy_leader
 	if i17_pl == null or i17_en == null:
@@ -788,16 +788,17 @@ func _run_all() -> void:
 		arena._exec_flow_step(i17_en, {"op": "clean", "arg": "", "params": "", "argc": 2, "argv": ["", "radius(80).older(999)"]}, i17_re)
 		_ck(i17_en.clear_radius == 0.0 and arena.bullets.size() == 7 and int(i17_re.get("clean_n", -1)) == 0,
 			"I17e 带条件的 clean=一次性清除（older(999) 选不到→不清·不武装域；余 %d·半径 %s）" % [arena.bullets.size(), str(i17_en.clear_radius)])
-		## f. 缺省符卡每拍流程：_ms_spell_tick 走内置脚本＝域武装（接管古典兜底）
-		var i17_sd: FlowScript = arena._spell_tick_default()
+		## f.【m213·作者 20270101 更正】引擎不替数据兜底消弹：没挂 spelltick 脚本的符卡，_ms_spell_tick 什么也不做
+		##    （m212 的内置缺省流程已撤——符卡消弹＝符卡数据在每拍触发器上挂 clean）
 		i17_reset.call()
 		i17_d = i17_fill.call()
-		var i17_rd := {"r": 80.0, "tick_default": true, "spell": null}
+		var i17_rd := {"r": 80.0, "spell": null}
 		arena._ms_spell_tick(i17_en, i17_rd)
-		var i17_f_ok: bool = i17_sd != null and i17_sd.trigger_fire() == "spelltick" and i17_domain_ok.call(i17_d)
-		_ck(i17_f_ok, "I17f 缺省符卡每拍流程：run.tick_default→每事件帧跑内置 spelltick(){clean(\"\",spellrange())}＝域武装（半径 %s·余 %d）" % [
+		var i17_f_ok: bool = i17_en.clear_radius == 0.0 and arena.bullets.size() == 7 and not i17_rd.has("tick_default")
+		_ck(i17_f_ok, "I17f 引擎不兜底：没挂 spelltick 脚本的符卡 _ms_spell_tick 不消弹（半径 %s·余 %d·应 0／7）" % [
 			str(i17_en.clear_radius), arena.bullets.size()])
-		## g. 挂载判定：符卡无 steps_tick 且没挂 spelltick 脚本→tick_default；挂了 spelltick 脚本→不叠加
+		## g.【m213】挂载判定：符卡没挂 spelltick 脚本→每拍不消弹；挂了 spelltick→clean("", spellrange()) 脚本→
+		##    每拍 _ms_spell_tick 武装消弹域（原先的符卡消弹由数据实现）
 		var i17_col := "spell_s_evs"
 		var i17_col0: Variant = i17_en.db.get(i17_col, "")
 		var i17_sp := SpellData.new()
@@ -807,18 +808,25 @@ func _run_all() -> void:
 		var i17_runs0: int = arena._spell_runs.size()
 		var i17_m1: bool = arena._mount_tier_spell(i17_en, "s", 80.0, 0, 1.0)
 		var i17_r1: Dictionary = arena._spell_runs[arena._spell_runs.size() - 1] if arena._spell_runs.size() > i17_runs0 else {}
-		var i17_g1: bool = i17_m1 and bool(i17_r1.get("tick_default", false)) and (i17_r1.get("steps_tick", [1]) as Array).is_empty()
-		var i17_nodes: Array = FlowGraph.nodes_from_script(FlowScript.make("i17_tick", "spelltick", {}, [{"op": "toast", "args": ["i17"]}]))
+		i17_reset.call()
+		i17_d = i17_fill.call()
+		arena._ms_spell_tick(i17_en, i17_r1)
+		var i17_g1: bool = i17_m1 and (i17_r1.get("steps_tick", [1]) as Array).is_empty() and not i17_r1.has("tick_default") \
+			and i17_en.clear_radius == 0.0 and arena.bullets.size() == 7
+		var i17_nodes: Array = FlowGraph.nodes_from_script(FlowScript.make("i17_tick", "spelltick", {}, [{"op": "clean", "args": ["", "spellrange()"]}]))
 		var i17_w: Dictionary = FlowScriptStore.write_graph("i17_tick", i17_nodes)
 		_created.append("i17_tick")
 		i17_sp.scripts = "i17_tick"
 		arena._ms_install()
 		var i17_m2: bool = arena._mount_tier_spell(i17_en, "s", 80.0, 0, 1.0)
 		var i17_r2: Dictionary = arena._spell_runs[arena._spell_runs.size() - 1] if arena._spell_runs.size() > i17_runs0 else {}
-		var i17_g2: bool = bool(i17_w.get("ok", false)) and i17_m2 and not i17_r2.has("tick_default") \
+		i17_reset.call()
+		i17_d = i17_fill.call()
+		arena._ms_spell_tick(i17_en, i17_r2)
+		var i17_g2: bool = bool(i17_w.get("ok", false)) and i17_m2 and i17_domain_ok.call(i17_d) \
 			and arena._ms_spell.has("i17_probe_spell") and (arena._ms_spell["i17_probe_spell"] as Dictionary).has("spelltick")
-		_ck(i17_g1 and i17_g2, "I17g 挂载判定：无 steps_tick 且无 spelltick 脚本→tick_default（%s）；挂了 spelltick 脚本→不叠加（%s·写脚本 %s）" % [
-			str(i17_g1), str(i17_g2), str(i17_w.get("msg", ""))])
+		_ck(i17_g1 and i17_g2, "I17g 挂载判定：没挂 spelltick 脚本→每拍不消弹（%s·余 %d）；挂了 spelltick→clean(\"\", spellrange()) 脚本→消弹域武装（%s·半径 %s·写脚本 %s）" % [
+			str(i17_g1), arena.bullets.size(), str(i17_g2), str(i17_en.clear_radius), str(i17_w.get("msg", ""))])
 		arena._spell_runs = arena._spell_runs.slice(0, i17_runs0)
 		i17_sp.scripts = ""
 		GameGlobals.editor_spells.erase(i17_sp)
@@ -827,6 +835,22 @@ func _run_all() -> void:
 		else:
 			i17_en.db[i17_col] = i17_col0
 		arena._ms_install()
+		## i.【m213】THX75 真实数据：三张古典符卡的消弹已是挂载脚本（spelltick→clean("", spellrange())），旧列已空
+		var i17_dov := FlowScriptStore.dir_override
+		FlowScriptStore.dir_override = "" ## 真实数据在作者的 scripts 目录（探针沙箱里没有）——读时临时切回
+		var i17_i_ok := true
+		var i17_i_note := ""
+		for i17_sn in ["spell_classical", "spell_classical_n", "spell_classical_s"]:
+			var i17_rsp := THXKit.resolve_spell(i17_sn)
+			var i17_rsc := FlowScriptStore.load_script(i17_sn + "_tick")
+			var i17_args: Array = (i17_rsc.ops[0] as Dictionary).get("args", []) if i17_rsc != null and i17_rsc.ops.size() == 1 else []
+			var i17_i1: bool = i17_rsp != null and i17_rsp.steps_tick.is_empty() and i17_rsp.scripts_list().has(i17_sn + "_tick")
+			var i17_i2: bool = i17_rsc != null and i17_rsc.trigger_fire() == "spelltick" and i17_args.size() == 2 and str(i17_args[1]) == "spellrange()"
+			if not (i17_i1 and i17_i2):
+				i17_i_ok = false
+				i17_i_note += "%s(数据 %s 脚本 %s) " % [i17_sn, str(i17_i1), str(i17_i2)]
+		_ck(i17_i_ok, "I17i THX75 数据：三张古典符卡消弹＝挂载脚本 spelltick→clean(\"\", spellrange())、旧 spelltick 列已空（%s）" % (i17_i_note if not i17_i_ok else "三张都对"))
+		FlowScriptStore.dir_override = i17_dov
 		## h. directc 运动方向：0 向右·4 向上·8 向左·12 向下·45°=2；进流程条件语境
 		i17_en.set_meta("_ct_directc", -1)
 		i17_en.set_meta("_ct_last_pos", Vector2(300, 300))

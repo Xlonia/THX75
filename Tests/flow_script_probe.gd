@@ -1249,17 +1249,38 @@ func _ready() -> void:
 	var t19_rg: Variant = (t19_ss[2] as Dictionary).get("range", [])
 	_chk(t19_rg is Array and (t19_rg as Array) == [1, 3, 1] and str((t19_ss[2] as Dictionary).get("stype", "")) == "int",
 		"FS19c setspell 序号=带拖动条（range [1,3,1]）；槽带 stype=int——实得 %s" % str(t19_rg))
-	## FS19d 缺省符卡每拍流程：内置=spelltick+clean("", spellrange())；展开成节点图再编译=同一脚本
-	var t19_sc := FlowScriptStore.builtin_spell_tick_default()
+	## FS19d【m213·作者 20270101 更正】内核不再有符卡缺省每拍流程：FlowScriptStore 无 SPELL_TICK_DEFAULT 常量与
+	## builtin_spell_tick_default/spell_tick_default_script/spell_tick_default_nodes；符卡消弹＝数据侧脚本
+	## spelltick→clean("", spellrange())，节点图往返编译一致
+	var t19_o := FlowScriptStore.new()
+	var t19_st: Script = (t19_o as Object).get_script()
+	var t19_has_dflt: bool = t19_st.get_script_constant_map().has("SPELL_TICK_DEFAULT")
+	for t19_m in t19_st.get_script_method_list():
+		if str((t19_m as Dictionary).get("name", "")) in ["builtin_spell_tick_default", "spell_tick_default_script", "spell_tick_default_nodes"]:
+			t19_has_dflt = true
+	var t19_sc := FlowScript.make("t19_mount", "spelltick", {}, [{"op": "clean", "args": ["", "spellrange()"]}])
 	var t19_ops: Array = t19_sc.ops
-	var t19_nd := FlowScriptStore.spell_tick_default_nodes()
-	var t19_rc := FlowGraph.compile(t19_nd, "spell_tick_default")
+	var t19_nd := FlowGraph.nodes_from_script(t19_sc)
+	var t19_rc := FlowGraph.compile(t19_nd, "t19_mount")
 	var t19_rs: FlowScript = t19_rc.get("script")
-	_chk(t19_sc.trigger_fire() == "spelltick" and t19_ops.size() == 1 and str((t19_ops[0] as Dictionary).get("op", "")) == "clean" \
+	_chk(not t19_has_dflt and t19_sc.trigger_fire() == "spelltick" and t19_ops.size() == 1 and str((t19_ops[0] as Dictionary).get("op", "")) == "clean" \
 		and ((t19_ops[0] as Dictionary).get("args", []) as Array) == ["", "spellrange()"] \
 		and t19_rs != null and t19_rs.trigger_fire() == "spelltick" and t19_rs.ops.size() == 1 \
 		and str(((t19_rs.ops[0] as Dictionary).get("args", []) as Array)[1]) == "spellrange()" and (t19_rc.get("errors", PackedStringArray()) as PackedStringArray).is_empty(),
-		"FS19d 缺省符卡每拍流程：内置=spelltick(){clean(\"\", spellrange())}；节点图往返编译一致·零结构错——实得 %s" % str(t19_rc.get("errors", [])))
+		"FS19d 内核无缺省每拍流程（常量/三函数已撤）；数据侧脚本 spelltick(){clean(\"\", spellrange())} 节点图往返编译一致·零结构错——实得 %s" % str(t19_rc.get("errors", [])))
+	## ================= 【m213·作者 20270101】FS20 滑块（有特定上下限的字段=滑块可调；公式/留空=锁定） =================
+	## FS20a 锁定判据：纯数字才解锁；公式/留空=锁定
+	var t20_su: Array = [FlowSignature.slider_unlocked(""), FlowSignature.slider_unlocked("  "), FlowSignature.slider_unlocked("0.5"), FlowSignature.slider_unlocked(" 3 "),
+		FlowSignature.slider_unlocked("-1.25"), FlowSignature.slider_unlocked("1e-3"), FlowSignature.slider_unlocked("pi/2"), FlowSignature.slider_unlocked("rate*2"),
+		FlowSignature.slider_unlocked("0.5+0.25"), FlowSignature.slider_unlocked("sin(t)")]
+	_chk(t20_su == [false, false, true, true, true, true, false, false, false, false],
+		"FS20a 滑块锁定判据：纯数字（含负数/科学记数/两端空白）解锁，公式与留空锁定——实得 %s" % str(t20_su))
+	## FS20b 写回文本：整数步长=整数；小数步长按步长小数位去尾零；π 上限写成 3.142
+	var t20_st: Array = [FlowSignature.slider_text(2.0, [1, 3, 1]), FlowSignature.slider_text(0.5, [0.0, 1.0, 0.01]), FlowSignature.slider_text(1.0, [0.0, 1.0, 0.01]),
+		FlowSignature.slider_text(1.575, [0.0, PI, 0.005]), FlowSignature.slider_text(PI, [0.0, PI, 0.005]), FlowSignature.slider_text(-0.25, [-PI, PI, 0.005]),
+		FlowSignature.slider_text(80.0, [0.0, 256.0, 1.0]), FlowSignature.slider_text(0.1, [0.0, 1.0, 0.1])]
+	_chk(t20_st == ["2", "0.5", "1", "1.575", "3.142", "-0.25", "80", "0.1"],
+		"FS20b 滑块写回文本：整数步长=整数·两位/三位小数去尾零——实得 %s" % str(t20_st))
 	## FS19e 素材库文件夹显示设置（纯函数）：最近祖先优先；未设=显示；按种类分开；过滤；目录树
 	var t19_cfg := {"images": {"": true, "a": false, "a/b/c": true}}
 	var t19_e := ContentFS.asset_dir_effective(t19_cfg, "images", "a") == false \
