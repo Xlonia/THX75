@@ -1,4 +1,4 @@
-MD5_BEFORE files=1087
+MD5_BEFORE files=1170
 EC        PASS  rc=0   36s bad=0
 FSP       PASS  rc=0    8s bad=0
 FMP       PASS  rc=0    8s bad=0
@@ -8,11 +8,11 @@ A7        PASS  rc=0    6s bad=0
 M172      PASS  rc=0    5s bad=0
 CLIP      PASS  rc=0    7s bad=0
 EDT       PASS  rc=0   10s bad=0
-SPCLASS   PASS  rc=0    8s bad=0
+SPCLASS   PASS  rc=0    7s bad=0
 TEXID     PASS  rc=0    7s bad=0
 CHAP      PASS  rc=0    8s bad=0
 CT        PASS  rc=0    7s bad=0
-SMOKE     PASS  rc=0    9s bad=0
+SMOKE     PASS  rc=0    8s bad=0
 AE        PASS  rc=0    9s bad=0
 KIT       PASS  rc=0    5s bad=0
 ENT       PASS  rc=0    5s bad=0
@@ -20,6 +20,8 @@ EXT       PASS  rc=0    5s bad=0
 tex_scan  PASS  rc=0    5s bad=0
 tex_state PASS  rc=0    5s bad=0
 FRULE     PASS  rc=0    7s bad=0
-MD5_AFTER files=1087 changed=0 aggregate=d7bb1ccff33c
-REGRESSION_DONE items=21 pass=21 fail=0 md5_changed=0
-REGRESSION_RC=0
+MD5_AFTER files=1170 changed=0 aggregate=4d1acea286c8
+MTIME_AFTER touched=1（回归期间被重写的官方文件——同内容回写也算；报告项，不参与判定）
+    touched: thx_kernel_cfg.json
+REGRESSION_DONE items=21 pass=21 fail=0 md5_changed=0 mtime_touched=1
+RC=0

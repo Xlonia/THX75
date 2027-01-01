@@ -1,0 +1,9 @@
+--- 2027-01-01 23:44:47
+备份 D:\Hyomumoene\game\_m213b_backup\kit_probe_wrapper.gd.m213b_mut sha=c504c2cc9f02
+锚点行（文件真实原文）：'\t\t\tCharaDB.PRIVATES_OVERRIDE = _tmp_priv'
+注入后 --check-only rc=0 解析错=False
+    注入态 guard: EDT GUARD_CAUGHT ['privates.csv']
+MUT privates_redirect_removed → CAUGHT
+RESTORED=True
+还原态 guard: EDT GUARD_CLEAN []  （应 GUARD_CLEAN）
+GUARD_MUT_DONE CAUGHT

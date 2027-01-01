@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 ## m213 串行回归 21 项（收尾协议）：逐场景跑 th75 侧探针 → 判定行必须出现且零脚本错误 →
-## gameAssetBase 全量 md5 前后对照（官方数据零变化）。日志：Tests/_tmp/m213b_regression.log
+## gameAssetBase 全量 md5 前后对照（官方数据零变化）＋【m213b 收尾核对】修改时间快照（同内容回写也报）。日志：Tests/_tmp/m213b_regression.log
 import hashlib, io, os, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 TH75 = r"D:\Hyomumoene\game\th75"
@@ -43,12 +43,23 @@ def md5_all():
 			d[rel] = h.hexdigest()
 	return d
 
+def mtime_all():
+	root = os.path.join(TH75, "gameAssetBase")
+	d = {}
+	for dp, dns, fns in os.walk(root):
+		for fn in fns:
+			p = os.path.join(dp, fn)
+			rel = os.path.relpath(p, root).replace(os.sep, "/")
+			d[rel] = os.stat(p).st_mtime_ns
+	return d
+
 lines = []
 def say(s):
 	print(s)
 	lines.append(s)
 
 m0 = md5_all()
+mt0 = mtime_all()  ## 【m213b 收尾核对】修改时间快照：回归期间被重写的官方文件逐个报出（md5 守卫看不见同内容回写）
 say("MD5_BEFORE files=%d" % len(m0))
 npass = 0
 for name, scene, marker in ITEMS:
@@ -84,5 +95,10 @@ for k in sorted(m1):
 say("MD5_AFTER files=%d changed=%d aggregate=%s" % (len(m1), len(changed), agg.hexdigest()[:12]))
 for k in changed[:20]:
 	say("    changed: " + k)
-say("REGRESSION_DONE items=%d pass=%d fail=%d md5_changed=%d" % (len(ITEMS), npass, len(ITEMS) - npass, len(changed)))
+mt1 = mtime_all()
+touched = [k for k in mt0 if k in mt1 and mt1[k] != mt0[k]] + [k for k in mt1 if k not in mt0]
+say("MTIME_AFTER touched=%d（回归期间被重写的官方文件——同内容回写也算；报告项，不参与判定）" % len(touched))
+for k in touched[:20]:
+	say("    touched: " + k)
+say("REGRESSION_DONE items=%d pass=%d fail=%d md5_changed=%d mtime_touched=%d" % (len(ITEMS), npass, len(ITEMS) - npass, len(changed), len(touched)))
 io.open(OUT, "w", encoding="utf-8").write("\n".join(lines) + "\n")
